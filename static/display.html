@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AETHER STRIKE — Live Squadron Board &amp; Showcase</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+    <style>
+        :root {
+            --bg: #050814;
+            --card: rgba(10, 18, 38, 0.86);
+            --border: rgba(56, 216, 255, 0.28);
+            --cyan: #24e8ff;
+            --gold: #ffbe3b;
+            --emerald: #1ef59c;
+            --crimson: #ff3b5c;
+            --text: #eef5ff;
+            --dim: #90a6c6;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top center, #13254c 0%, #060a18 55%, #03050d 100%);
+            color: var(--text);
+            font-family: 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+            padding: clamp(16px, 3vw, 34px);
+        }
+        .tabular { font-variant-numeric: tabular-nums; }
+        .wrap { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .title {
+            margin: 0;
+            font-size: clamp(1.6rem, 3.2vw, 2.5rem);
+            letter-spacing: 0.14em;
+            background: linear-gradient(90deg, #ffffff, #3deeff 60%, #ffbe5e);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .nav-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: rgba(16, 30, 60, 0.8);
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.85rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #00c6ff, #2563eb);
+            color: #031020;
+            border-color: rgba(170, 244, 255, 0.75);
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px 24px;
+            box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
+        }
+        .hero {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr;
+            gap: 20px;
+            align-items: center;
+        }
+        .ticker {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            background: rgba(8, 22, 46, 0.9);
+            border: 1px solid rgba(36, 232, 255, 0.42);
+            overflow: hidden;
+        }
+        .ticker-badge {
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(30, 245, 156, 0.16);
+            border: 1px solid var(--emerald);
+            color: var(--emerald);
+            font-size: 0.72rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .ticker-msg {
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            color: #e4f8ff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+        .stat-box {
+            padding: 14px;
+            border-radius: 12px;
+            background: rgba(6, 12, 28, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        .stat-label { font-size: 0.72rem; color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; }
+        .stat-value { font-size: 1.5rem; font-weight: 800; color: var(--cyan); margin-top: 4px; }
+        .showcase-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        .feature-card h3 { margin: 0 0 6px; color: var(--cyan); letter-spacing: 0.08em; }
+        .feature-card p { margin: 0; color: var(--dim); font-size: 0.88rem; line-height: 1.5; }
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 0.74rem;
+            letter-spacing: 0.12em;
+            color: var(--dim);
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 0.96rem;
+        }
+        .rank-1 { color: var(--gold); font-weight: 900; }
+        .rank-2 { color: #e2ecfb; font-weight: 800; }
+        .rank-3 { color: #f49f5e; font-weight: 800; }
+        body.display-mode .website-only { display: none; }
+        body.display-mode .board-title { font-size: 1.5rem; }
+        body.display-mode td { font-size: 1.12rem; padding: 14px 12px; }
+        @media (max-width: 860px) {
+            .hero, .showcase-grid, .stats-grid { grid-template-columns: 1fr 1fr; }
+            .hero { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 560px) {
+            .showcase-grid, .stats-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <header class="topbar">
+            <div>
+                <h1 class="title">AETHER STRIKE</h1>
+                <div id="pageSubtitle" style="color:var(--dim);letter-spacing:0.18em;font-size:0.78rem;text-transform:uppercase;">3D Starfighter Aerial Combat</div>
+            </div>
+            <div class="nav-actions">
+                <a class="btn btn-primary" href="/">▶ Play Game</a>
+                <a class="btn" id="switchModeLink" href="/display">Live Projector View</a>
+            </div>
+        </header>
+
+        <section class="card hero website-only">
+            <div>
+                <div style="color:var(--cyan);font-size:0.78rem;font-weight:800;letter-spacing:0.16em;">60 FPS THREE.JS STARFIGHTER ARCADE</div>
+                <h2 style="margin:8px 0 10px;font-size:clamp(1.3rem,2.4vw,2rem);">Soar Through 3 Twilight Sky Zones &amp; Crush Leviathan Sky-Carriers</h2>
+                <p style="margin:0 0 16px;color:var(--dim);line-height:1.6;">
+                    Pilot 3 metallic starfighters with real-time HDR clearcoat reflections, barrel-roll plasma deflection, multi-lock homing missiles, procedural Web Audio synthwave, and instant SQLite live rankings across PC and mobile.
+                </p>
+                <a class="btn btn-primary" href="/">Launch into Sector 1 ▶</a>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+                <div class="feature-card card" style="padding:14px;">
+                    <h3>3 Sculpted Starfighters</h3>
+                    <p>VX-9 Valkyrie · SR-77 Phantom · Aegis Titan with 6 metallic liveries &amp; 4 plasma thrusters.</p>
+                </div>
+                <div class="feature-card card" style="padding:14px;">
+                    <h3>3 Seamless Aerial Zones</h3>
+                    <p>Crimson Canyon Twilight · Neo-Cloud Citadel · Orbital Ring Trench with rotating laser gates.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="ticker">
+            <span id="liveConnBadge" class="ticker-badge">● LIVE SSE</span>
+            <span id="tickerText" class="ticker-msg">Awaiting incoming squadron telemetry...</span>
+        </div>
+
+        <section class="stats-grid">
+            <div class="stat-box"><div class="stat-label">Squadron Pilots</div><div id="statPilots" class="stat-value tabular">0</div></div>
+            <div class="stat-box"><div class="stat-label">Flights Launched</div><div id="statFlights" class="stat-value tabular">0</div></div>
+            <div class="stat-box"><div class="stat-label">Leviathans Slain</div><div id="statBosses" class="stat-value tabular">0</div></div>
+            <div class="stat-box"><div class="stat-label">Sector Record</div><div id="statTopScore" class="stat-value tabular">0</div></div>
+        </section>
+
+        <section class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <h2 class="board-title" style="margin:0;letter-spacing:0.12em;text-transform:uppercase;">Live Top-15 Squadron Standings</h2>
+                <button class="btn" id="btnRefreshDisplay" type="button">↻ Refresh</button>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Pilot</th>
+                            <th>Best Score</th>
+                            <th>Zone</th>
+                            <th>Bosses</th>
+                            <th>Peak Combo</th>
+                            <th>Accuracy</th>
+                            <th>Ship</th>
+                            <th>Flights</th>
+                        </tr>
+                    </thead>
+                    <tbody id="displayBoardBody">
+                        <tr><td colspan="9" style="text-align:center;color:var(--dim);padding:26px;">Loading live standings...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="showcase-grid website-only">
+            <div class="card feature-card">
+                <h3>VX-9 VALKYRIE</h3>
+                <p>Balanced interceptor with swept-forward canards, twin rapid plasma cannons, and razor barrel rolls.</p>
+            </div>
+            <div class="card feature-card">
+                <h3>SR-77 PHANTOM</h3>
+                <p>Stealth delta speedster with overclocked afterburner regeneration and rapid-pulse blasters.</p>
+            </div>
+            <div class="card feature-card">
+                <h3>AEGIS TITAN</h3>
+                <p>Twin-boom armored gunship built for Sector Boss takedowns with triple-spread plasma blasters.</p>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const isDisplay = window.location.pathname.startsWith('/display');
+        if (isDisplay) {
+            document.body.classList.add('display-mode');
+            document.getElementById('pageSubtitle').textContent = 'Live Arena Projector Scoreboard';
+            const link = document.getElementById('switchModeLink');
+            link.href = '/website';
+            link.textContent = 'Showcase Page';
+        } else {
+            document.getElementById('pageSubtitle').textContent = 'Official Showcase & Live Standings';
+        }
+
+        function esc(s) {
+            return String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+        }
+
+        function renderSnapshot(data) {
+            if (!data) return;
+            const stats = data.stats || {};
+            document.getElementById('statPilots').textContent = (stats.total_pilots || 0).toLocaleString();
+            document.getElementById('statFlights').textContent = (stats.total_flights || 0).toLocaleString();
+            document.getElementById('statBosses').textContent = (stats.total_bosses || 0).toLocaleString();
+            document.getElementById('statTopScore').textContent = (stats.top_score || 0).toLocaleString();
+
+            const events = data.events || [];
+            if (events.length > 0) {
+                document.getElementById('tickerText').textContent = events.slice(0, 3).map((e) => e.message).join('   •   ');
+            }
+
+            const rows = data.leaderboard || [];
+            const tbody = document.getElementById('displayBoardBody');
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--dim);padding:26px;">No completed flights yet — be the first Ace on the board!</td></tr>';
+                return;
+            }
+            tbody.innerHTML = rows.map((p) => {
+                const rankCls = p.rank <= 3 ? `rank-${p.rank}` : '';
+                return `<tr class="${rankCls}">
+                    <td class="tabular">#${p.rank}</td>
+                    <td>${esc(p.username)}</td>
+                    <td class="tabular">${Number(p.best_score).toLocaleString()}</td>
+                    <td class="tabular">Zone ${p.highest_zone}</td>
+                    <td class="tabular">${p.bosses_defeated}</td>
+                    <td class="tabular">×${Number(p.peak_combo).toFixed(2)}</td>
+                    <td class="tabular">${Number(p.accuracy).toFixed(1)}%</td>
+                    <td style="text-transform:uppercase;">${esc(p.preferred_ship)}</td>
+                    <td class="tabular">${p.flights_played}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        async function fetchSnapshot() {
+            try {
+                const r = await fetch('/api/leaderboard');
+                if (r.ok) renderSnapshot(await r.json());
+            } catch (_) {}
+        }
+
+        document.getElementById('btnRefreshDisplay').addEventListener('click', fetchSnapshot);
+
+        fetchSnapshot();
+        const badge = document.getElementById('liveConnBadge');
+        try {
+            const sse = new EventSource('/api/stream');
+            sse.addEventListener('leaderboard', (ev) => {
+                badge.textContent = '● LIVE SSE';
+                try { renderSnapshot(JSON.parse(ev.data)); } catch (_) {}
+            });
+            sse.onerror = () => {
+                badge.textContent = '↻ RECONNECTING';
+            };
+        } catch (_) {}
+    </script>
+</body>
+</html>

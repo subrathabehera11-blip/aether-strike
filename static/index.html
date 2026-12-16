@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>AETHER STRIKE — 3D Starfighter Arcade</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+    <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="rotate-banner" id="rotateBanner">Rotate to Landscape for best flight view</div>
+
+    <div id="contextLostBanner" class="modal-backdrop hidden">
+        <div class="panel modal-card" style="text-align:center;">
+            <h2>Graphics Context Interrupted</h2>
+            <p style="color:var(--text-dim);margin:0;">Restoring 3D GPU flight deck...</p>
+        </div>
+    </div>
+
+    <!-- MENU SCREEN -->
+    <section id="screenMenu" class="screen-overlay">
+        <header class="menu-topbar">
+            <div class="brand-lockup">
+                <div class="brand-emblem">AS</div>
+                <div>
+                    <h1 class="brand-title">AETHER STRIKE</h1>
+                    <p class="brand-sub">3D Starfighter Aerial Combat</p>
+                </div>
+            </div>
+            <div class="menu-topbar-actions">
+                <a class="btn btn-sm" href="/website" id="btnOpenWebsite">Showcase</a>
+                <a class="btn btn-sm" href="/display" id="btnOpenDisplay">Live Board</a>
+                <button class="btn btn-sm" id="btnOpenSettings" type="button">Settings</button>
+            </div>
+        </header>
+
+        <div class="menu-grid">
+            <div class="panel menu-left-card">
+                <span class="menu-badge">SECTOR SQUADRON BRIEFING</span>
+                <div>
+                    <label class="field-label" for="pilotNameInput">Pilot Callsign (2–18 chars)</label>
+                    <input
+                        id="pilotNameInput"
+                        class="text-input"
+                        type="text"
+                        maxlength="18"
+                        placeholder="e.g. NOVA-7"
+                        autocomplete="off"
+                    />
+                    <div id="pilotNameError" class="form-error"></div>
+                </div>
+
+                <div class="menu-cta-stack">
+                    <button class="btn" id="btnEnterHangar" type="button">3D Hangar</button>
+                    <button class="btn btn-primary" id="btnQuickLaunch" type="button">Launch Flight</button>
+                </div>
+
+                <div class="controls-summary">
+                    <div><strong>WASD / ARROWS</strong> Pilot</div>
+                    <div><strong>SPACE / CLICK</strong> Fire</div>
+                    <div><strong>Q / E / 2×A/D</strong> Barrel Roll</div>
+                    <div><strong>F / R-CLICK</strong> Homing Missiles</div>
+                    <div><strong>SHIFT</strong> Afterburner Boost</div>
+                    <div><strong>C / ESC</strong> Camera / Pause</div>
+                </div>
+            </div>
+
+            <aside id="leaderboardPanel" class="panel leaderboard-panel">
+                <div class="lb-header">
+                    <div class="lb-title-group">
+                        <h2 class="lb-title">Top-15 Squadron Aces</h2>
+                        <span id="sseStatusPill" class="sse-pill">● LIVE SYNC</span>
+                    </div>
+                    <div class="lb-actions">
+                        <button class="btn btn-sm" id="btnRefreshBoard" type="button">↻ Refresh</button>
+                        <button class="btn btn-sm" id="btnToggleOrganizer" type="button">⚙ Organizer</button>
+                        <button class="btn btn-sm btn-primary" id="btnMaximizeBoard" type="button">⛶ MAXIMIZE</button>
+                    </div>
+                </div>
+
+                <div id="organizerToolbar" class="organizer-bar hidden">
+                    <span>Organizer Mode Active</span>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-sm" id="btnExportCsv" type="button">Export CSV</button>
+                        <button class="btn btn-sm btn-danger" id="btnResetEvent" type="button">Reset Event</button>
+                        <button class="btn btn-sm" id="btnLockOrganizer" type="button">Lock</button>
+                    </div>
+                </div>
+
+                <div class="lb-table-wrap">
+                    <table class="lb-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Pilot</th>
+                                <th>Best Score</th>
+                                <th>Zone</th>
+                                <th>Bosses</th>
+                                <th>Combo</th>
+                                <th>Ship</th>
+                                <th class="org-col hidden">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leaderboardBody">
+                            <tr><td colspan="7" class="lb-empty">Loading squadron telemetry...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </aside>
+        </div>
+
+        <footer style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:var(--text-dim);">
+            <span>3 Continuous Zones · Multi-Phase Sky-Carrier Bosses · SQLite Live Sync</span>
+            <span id="offlineQueueStatus" class="tabular"></span>
+        </footer>
+    </section>
+
+    <!-- 3D HANGAR SCREEN -->
+    <section id="screenHangar" class="screen-overlay hidden">
+        <header class="hangar-header">
+            <button class="btn btn-sm" id="btnHangarBack" type="button">← Menu</button>
+            <div style="text-align:center;">
+                <div style="font-size:0.72rem;letter-spacing:0.18em;color:var(--cyan);">FLIGHT DECK HANGAR</div>
+                <div id="hangarPilotBadge" style="font-weight:800;letter-spacing:0.1em;">PILOT</div>
+            </div>
+            <button class="btn btn-sm" id="btnHangarSettings" type="button">Settings</button>
+        </header>
+
+        <div class="hangar-main">
+            <div class="panel hangar-rail">
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">SELECT STARFIGHTER</div>
+                <div id="shipCardsList" style="display:flex;flex-direction:column;gap:8px;"></div>
+                <div id="shipDescText" style="font-size:0.76rem;color:var(--text-dim);line-height:1.4;"></div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                    <div class="stat-row"><span>SPEED</span><div class="stat-track"><div id="statSpeed" class="stat-fill"></div></div><span id="statSpeedVal" class="tabular">0</span></div>
+                    <div class="stat-row"><span>FIREPOWER</span><div class="stat-track"><div id="statFirepower" class="stat-fill"></div></div><span id="statFirepowerVal" class="tabular">0</span></div>
+                    <div class="stat-row"><span>HULL</span><div class="stat-track"><div id="statHull" class="stat-fill"></div></div><span id="statHullVal" class="tabular">0</span></div>
+                    <div class="stat-row"><span>AGILITY</span><div class="stat-track"><div id="statAgility" class="stat-fill"></div></div><span id="statAgilityVal" class="tabular">0</span></div>
+                </div>
+            </div>
+
+            <div class="hangar-drag-hint">Drag center view to inspect 3D starfighter</div>
+
+            <div class="panel hangar-rail">
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">METALLIC LIVERY</div>
+                <div id="liverySwatches" class="swatch-grid"></div>
+
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;margin-top:6px;">THRUSTER PLASMA</div>
+                <div id="thrusterSwatches" class="swatch-grid"></div>
+            </div>
+        </div>
+
+        <footer class="hangar-footer">
+            <span style="font-size:0.78rem;color:var(--text-dim);">All 3 ships feature real-time clearcoat reflections &amp; animated control flaps</span>
+            <button class="btn btn-primary" id="btnLaunchMission" type="button" style="padding:12px 28px;font-size:0.96rem;">Launch Mission ▶</button>
+        </footer>
+    </section>
+
+    <!-- SHADER WARMUP OVERLAY -->
+    <div id="warmupOverlay" class="screen-overlay hidden">
+        <div class="panel warmup-box">
+            <div style="font-size:0.78rem;letter-spacing:0.18em;color:var(--cyan);font-weight:800;">SYSTEMS CALIBRATION</div>
+            <div style="font-size:1.15rem;font-weight:800;margin-top:6px;">Compiling Flight Shaders...</div>
+            <div class="warmup-track"><div id="warmupFill" class="warmup-fill"></div></div>
+        </div>
+    </div>
+
+    <!-- AIMING RETICLE & LOCK BRACKETS -->
+    <div id="reticleLayer" class="hidden">
+        <div id="aimCrosshair" class="aim-crosshair"></div>
+        <div id="lockBrackets"></div>
+    </div>
+
+    <!-- BORDERLESS FLIGHT HUD -->
+    <div id="hudRoot" class="hidden">
+        <div id="hudTopLeft" class="hud-corner">
+            <div id="hudScore" class="hud-score-val tabular">0</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <span id="hudCombo" class="hud-combo-pill tabular">×1.00</span>
+                <span id="hudFps" class="hud-mini-badge tabular hidden">60 FPS</span>
+            </div>
+        </div>
+
+        <div id="hudTopCenter" class="hud-corner">
+            <div id="hudZone" class="hud-zone-pill">ZONE 1 · CRIMSON CANYON · WAVE 1</div>
+            <div id="bossWarningBanner" class="boss-warning-banner hidden">⚠ BOSS APPROACHING</div>
+            <div id="bossHealthWrap" class="boss-bar-wrap hidden">
+                <div class="boss-bar-head">
+                    <span>LEVIATHAN SKY-CARRIER</span>
+                    <span id="bossHpPct" class="tabular">100%</span>
+                </div>
+                <div class="boss-bar-track"><div id="bossHpFill" class="boss-bar-fill"></div></div>
+            </div>
+            <div id="hudToast" class="hud-toast hidden"></div>
+        </div>
+
+        <div id="hudTopRight" class="hud-corner">
+            <button class="btn btn-sm" id="btnHudAutoFire" type="button">Auto-Fire: OFF</button>
+            <button class="btn btn-sm" id="btnHudCamera" type="button">Cam</button>
+            <button class="btn btn-sm" id="btnHudSettings" type="button">⚙</button>
+            <button class="btn btn-sm" id="btnHudPause" type="button">❚❚</button>
+        </div>
+
+        <div id="hudBottomLeft" class="hud-corner">
+            <div class="gauge-card">
+                <div class="gauge-head"><span>HULL INTEGRITY</span><span id="hudHullText" class="tabular">100%</span></div>
+                <div class="gauge-track"><div id="hudHullBar" class="gauge-fill-hull" style="width:100%;"></div></div>
+                <div class="gauge-head"><span>AFTERBURNER BOOST</span><span id="hudBoostText" class="tabular">100%</span></div>
+                <div class="gauge-track"><div id="hudBoostBar" class="gauge-fill-boost" style="width:100%;"></div></div>
+            </div>
+            <div class="hud-badges-row">
+                <span id="hudShieldBadge" class="hud-mini-badge hidden">SHIELD ACTIVE</span>
+                <span id="hudOverdriveBadge" class="hud-mini-badge gold hidden">OVERDRIVE 10s</span>
+            </div>
+        </div>
+
+        <div id="hudBottomRight" class="hud-corner">
+            <div class="hud-readout-pill">
+                <div id="hudMach" class="hud-mach tabular">MACH 1.25</div>
+                <div id="hudMissiles" class="tabular" style="font-size:0.82rem;color:var(--gold);font-weight:700;">MISSILES 4 / 4</div>
+            </div>
+            <div class="hud-hint-pill">WASD Move · SPACE Fire · Q/E Roll · F Missiles · SHIFT Boost · C Cam</div>
+        </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="touchControls" class="hidden">
+        <div id="touchStickBase" class="touch-stick-base">
+            <div id="touchStickKnob" class="touch-stick-knob"></div>
+        </div>
+        <div class="touch-action-pad">
+            <button id="touchBtnRoll" class="touch-btn" type="button">ROLL</button>
+            <button id="touchBtnBoost" class="touch-btn" type="button">BOOST</button>
+            <button id="touchBtnMissile" class="touch-btn" type="button">MISSILE</button>
+            <button id="touchBtnFire" class="touch-btn fire" type="button">FIRE</button>
+        </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="screenPause" class="modal-backdrop hidden">
+        <div class="panel modal-card" style="text-align:center;">
+            <h2>FLIGHT PAUSED</h2>
+            <button class="btn btn-primary" id="btnResumeFlight" type="button">Resume Flight</button>
+            <button class="btn" id="btnPauseSettings" type="button">Settings</button>
+            <button class="btn" id="btnPauseRestart" type="button">Restart Mission</button>
+            <button class="btn" id="btnPauseHangar" type="button">Return to Hangar</button>
+            <button class="btn btn-danger" id="btnPauseMenu" type="button">Exit to Menu</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div id="screenGameOver" class="modal-backdrop hidden">
+        <div class="panel modal-card">
+            <div class="modal-header">
+                <h2>MISSION DEBRIEF</h2>
+                <span id="goRankBadge" class="menu-badge">RANK #--</span>
+            </div>
+            <div id="goPilotName" style="font-weight:800;font-size:1.05rem;letter-spacing:0.1em;color:var(--cyan);"></div>
+            <div class="gameover-stats">
+                <div class="stat-tile"><div class="stat-tile-label">Final Score</div><div id="goScore" class="stat-tile-val tabular">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Zone Reached</div><div id="goZone" class="stat-tile-val tabular">Zone 1</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Bosses Defeated</div><div id="goBosses" class="stat-tile-val tabular">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Peak Combo / Acc</div><div id="goComboAcc" class="stat-tile-val tabular">×1.00 / 0%</div></div>
+            </div>
+            <div id="goSyncNote" style="font-size:0.78rem;color:var(--emerald);"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <button class="btn btn-primary" id="btnPlayAgain" type="button">Play Again</button>
+                <button class="btn" id="btnGoHangar" type="button">Change Ship</button>
+                <button class="btn" id="btnNextPlayer" type="button">Next Player</button>
+                <button class="btn btn-gold" id="btnGoLeaderboard" type="button">⛶ Leaderboard</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settingsModal" class="modal-backdrop hidden">
+        <div class="panel modal-card">
+            <div class="modal-header">
+                <h2>FLIGHT SYSTEMS &amp; AUDIO</h2>
+                <button class="btn btn-sm" id="btnCloseSettings" type="button">✕</button>
+            </div>
+
+            <div>
+                <div class="field-label">Graphics Quality Preset</div>
+                <div class="preset-row">
+                    <button class="btn btn-sm preset-btn" data-preset="LOW" type="button">LOW</button>
+                    <button class="btn btn-sm preset-btn" data-preset="MEDIUM" type="button">MEDIUM</button>
+                    <button class="btn btn-sm preset-btn" data-preset="HIGH" type="button">HIGH</button>
+                    <button class="btn btn-sm preset-btn" data-preset="ULTRA" type="button">ULTRA</button>
+                </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button class="btn btn-sm" id="btnToggleFps" type="button">FPS Counter: OFF</button>
+                <button class="btn btn-sm" id="btnToggleAutoFireSetting" type="button">Auto-Fire: OFF</button>
+                <button class="btn btn-sm" id="btnMuteAudio" type="button">Audio: ON</button>
+            </div>
+
+            <div class="slider-row">
+                <span>Master Vol</span>
+                <input id="volMaster" type="range" min="0" max="100" value="80" />
+                <span id="volMasterLabel" class="tabular">80%</span>
+            </div>
+            <div class="slider-row">
+                <span>Music Vol</span>
+                <input id="volMusic" type="range" min="0" max="100" value="65" />
+                <span id="volMusicLabel" class="tabular">65%</span>
+            </div>
+            <div class="slider-row">
+                <span>SFX Vol</span>
+                <input id="volSfx" type="range" min="0" max="100" value="85" />
+                <span id="volSfxLabel" class="tabular">85%</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ORGANIZER PIN MODAL -->
+    <div id="organizerModal" class="modal-backdrop hidden">
+        <div class="panel modal-card" style="width:min(380px, 92vw);">
+            <div class="modal-header">
+                <h2>ORGANIZER ACCESS</h2>
+                <button class="btn btn-sm" id="btnCloseOrganizerModal" type="button">✕</button>
+            </div>
+            <div>
+                <label class="field-label" for="organizerPinInput">Enter Organizer PIN</label>
+                <input id="organizerPinInput" class="text-input" type="password" inputmode="numeric" placeholder="PIN (default 2026)" />
+                <div id="organizerPinError" class="form-error"></div>
+            </div>
+            <button class="btn btn-primary" id="btnSubmitPin" type="button">Unlock Organizer Controls</button>
+        </div>
+    </div>
+
+    <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
