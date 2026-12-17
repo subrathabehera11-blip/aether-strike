@@ -28,13 +28,7 @@
         }
         .tabular { font-variant-numeric: tabular-nums; }
         .wrap { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
-        .topbar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 14px;
-            flex-wrap: wrap;
-        }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
         .title {
             margin: 0;
             font-size: clamp(1.6rem, 3.2vw, 2.5rem);
@@ -73,12 +67,7 @@
             padding: 20px 24px;
             box-shadow: 0 20px 44px rgba(0, 0, 0, 0.45);
         }
-        .hero {
-            display: grid;
-            grid-template-columns: 1.35fr 1fr;
-            gap: 20px;
-            align-items: center;
-        }
+        .hero { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: center; }
         .ticker {
             display: flex;
             align-items: center;
@@ -99,55 +88,32 @@
             font-weight: 800;
             white-space: nowrap;
         }
-        .ticker-msg {
-            font-weight: 700;
-            letter-spacing: 0.05em;
-            color: #e4f8ff;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-        }
-        .stat-box {
-            padding: 14px;
-            border-radius: 12px;
-            background: rgba(6, 12, 28, 0.75);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-        }
+        .ticker-msg { font-weight: 700; letter-spacing: 0.05em; color: #e4f8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .stat-box { padding: 14px; border-radius: 12px; background: rgba(6, 12, 28, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); }
         .stat-label { font-size: 0.72rem; color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; }
         .stat-value { font-size: 1.5rem; font-weight: 800; color: var(--cyan); margin-top: 4px; }
-        .showcase-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-        }
+        .showcase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .jet-render { width: 100%; height: 175px; object-fit: cover; border-radius: 10px; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.12); }
         .feature-card h3 { margin: 0 0 6px; color: var(--cyan); letter-spacing: 0.08em; }
         .feature-card p { margin: 0; color: var(--dim); font-size: 0.88rem; line-height: 1.5; }
         table { width: 100%; border-collapse: collapse; }
         th {
             text-align: left;
-            padding: 10px 12px;
-            font-size: 0.74rem;
+            padding: 10px 10px;
+            font-size: 0.72rem;
             letter-spacing: 0.12em;
             color: var(--dim);
             text-transform: uppercase;
             border-bottom: 1px solid rgba(255, 255, 255, 0.14);
         }
-        td {
-            padding: 12px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-            font-size: 0.96rem;
-        }
+        td { padding: 11px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.94rem; }
         .rank-1 { color: var(--gold); font-weight: 900; }
         .rank-2 { color: #e2ecfb; font-weight: 800; }
         .rank-3 { color: #f49f5e; font-weight: 800; }
         body.display-mode .website-only { display: none; }
         body.display-mode .board-title { font-size: 1.5rem; }
-        body.display-mode td { font-size: 1.12rem; padding: 14px 12px; }
+        body.display-mode td { font-size: 1.1rem; padding: 14px 10px; }
         @media (max-width: 860px) {
             .hero, .showcase-grid, .stats-grid { grid-template-columns: 1fr 1fr; }
             .hero { grid-template-columns: 1fr; }
@@ -162,7 +128,7 @@
         <header class="topbar">
             <div>
                 <h1 class="title">AETHER STRIKE</h1>
-                <div id="pageSubtitle" style="color:var(--dim);letter-spacing:0.18em;font-size:0.78rem;text-transform:uppercase;">3D Starfighter Aerial Combat</div>
+                <div id="pageSubtitle" style="color:var(--dim);letter-spacing:0.18em;font-size:0.78rem;text-transform:uppercase;">6th-Gen Stealth Jet Combat &amp; Tactical Math</div>
             </div>
             <div class="nav-actions">
                 <a class="btn btn-primary" href="/">▶ Play Game</a>
@@ -172,21 +138,21 @@
 
         <section class="card hero website-only">
             <div>
-                <div style="color:var(--cyan);font-size:0.78rem;font-weight:800;letter-spacing:0.16em;">60 FPS THREE.JS STARFIGHTER ARCADE</div>
-                <h2 style="margin:8px 0 10px;font-size:clamp(1.3rem,2.4vw,2rem);">Soar Through 3 Twilight Sky Zones &amp; Crush Leviathan Sky-Carriers</h2>
+                <div style="color:var(--cyan);font-size:0.78rem;font-weight:800;letter-spacing:0.16em;">60 FPS CURVED-SPLINE STEALTH FLIGHT</div>
+                <h2 style="margin:8px 0 10px;font-size:clamp(1.3rem,2.4vw,2rem);">Carve Sweeping Twilight Canyons &amp; Trigger Supersonic Math Overdrive</h2>
                 <p style="margin:0 0 16px;color:var(--dim);line-height:1.6;">
-                    Pilot 3 metallic starfighters with real-time HDR clearcoat reflections, barrel-roll plasma deflection, multi-lock homing missiles, procedural Web Audio synthwave, and instant SQLite live rankings across PC and mobile.
+                    Pilot 3 PBR-textured 6th-gen stealth fighters through curved 3D airspace corridors, lush clustered pine forests, Mach 1.0 vapor cones, 4-target homing missiles, Leviathan Sky-Carriers, and NCERT Class 5–8 Tactical Math Override Gates.
                 </p>
-                <a class="btn btn-primary" href="/">Launch into Sector 1 ▶</a>
+                <a class="btn btn-primary" href="/">Launch Sortie ▶</a>
             </div>
             <div style="display:flex;flex-direction:column;gap:10px;">
                 <div class="feature-card card" style="padding:14px;">
-                    <h3>3 Sculpted Starfighters</h3>
-                    <p>VX-9 Valkyrie · SR-77 Phantom · Aegis Titan with 6 metallic liveries &amp; 4 plasma thrusters.</p>
+                    <h3>3-Part Balanced Scoring</h3>
+                    <p>Total Score combines NCERT Math Gate Points (decisive winning edge), Aerial Combat Points, and Ring/Boss Bonuses.</p>
                 </div>
                 <div class="feature-card card" style="padding:14px;">
-                    <h3>3 Seamless Aerial Zones</h3>
-                    <p>Crimson Canyon Twilight · Neo-Cloud Citadel · Orbital Ring Trench with rotating laser gates.</p>
+                    <h3>3 Continuous Curved Zones</h3>
+                    <p>Crimson Alpine Canyon · Neo-Cloud Citadel · Orbital Ring Trench along a sweeping 3D spline corridor.</p>
                 </div>
             </div>
         </section>
@@ -215,12 +181,12 @@
                             <th>Rank</th>
                             <th>Pilot</th>
                             <th>Best Score</th>
+                            <th>Math Pts</th>
+                            <th>Combat Pts</th>
+                            <th>Math Acc</th>
+                            <th>Class</th>
                             <th>Zone</th>
-                            <th>Bosses</th>
-                            <th>Peak Combo</th>
-                            <th>Accuracy</th>
                             <th>Ship</th>
-                            <th>Flights</th>
                         </tr>
                     </thead>
                     <tbody id="displayBoardBody">
@@ -232,16 +198,19 @@
 
         <section class="showcase-grid website-only">
             <div class="card feature-card">
-                <h3>VX-9 VALKYRIE</h3>
-                <p>Balanced interceptor with swept-forward canards, twin rapid plasma cannons, and razor barrel rolls.</p>
+                <img class="jet-render" src="/static/assets/jets/jet_valkyrie.png" alt="XF-29 Valkyrie" />
+                <h3>XF-29 VALKYRIE</h3>
+                <p>Variable-geometry swept wings that tuck past Mach 1.2 with twin 3D thrust-vectoring exhaust nozzles.</p>
             </div>
             <div class="card feature-card">
-                <h3>SR-77 PHANTOM</h3>
-                <p>Stealth delta speedster with overclocked afterburner regeneration and rapid-pulse blasters.</p>
+                <img class="jet-render" src="/static/assets/jets/jet_phantom.png" alt="X-09 Phantom" />
+                <h3>X-09 PHANTOM</h3>
+                <p>Forward-swept hyper-agility stealth interceptor with steering canards and instant canyon response.</p>
             </div>
             <div class="card feature-card">
-                <h3>AEGIS TITAN</h3>
-                <p>Twin-boom armored gunship built for Sector Boss takedowns with triple-spread plasma blasters.</p>
+                <img class="jet-render" src="/static/assets/jets/jet_titan.png" alt="ADF-88 Aegis" />
+                <h3>ADF-88 AEGIS</h3>
+                <p>Heavy twin-boom prototype gunship carrying wingtip plasma railgun pods and triple afterburners.</p>
             </div>
         </section>
     </div>
@@ -287,12 +256,12 @@
                     <td class="tabular">#${p.rank}</td>
                     <td>${esc(p.username)}</td>
                     <td class="tabular">${Number(p.best_score).toLocaleString()}</td>
+                    <td class="tabular" style="color:var(--cyan);">${Number(p.math_points || 0).toLocaleString()}</td>
+                    <td class="tabular">${Number(p.combat_points || 0).toLocaleString()}</td>
+                    <td class="tabular">${Number(p.math_accuracy || 0).toFixed(1)}%</td>
+                    <td class="tabular">Cls ${p.difficulty_class || 6}</td>
                     <td class="tabular">Zone ${p.highest_zone}</td>
-                    <td class="tabular">${p.bosses_defeated}</td>
-                    <td class="tabular">×${Number(p.peak_combo).toFixed(2)}</td>
-                    <td class="tabular">${Number(p.accuracy).toFixed(1)}%</td>
                     <td style="text-transform:uppercase;">${esc(p.preferred_ship)}</td>
-                    <td class="tabular">${p.flights_played}</td>
                 </tr>`;
             }).join('');
         }

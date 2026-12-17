@@ -12,10 +12,11 @@ export class SoundEngine {
         this.musicVol = typeof saved.music === 'number' ? saved.music : 0.65;
         this.sfxVol = typeof saved.sfx === 'number' ? saved.sfx : 0.85;
         this.muted = Boolean(saved.muted);
+        this.ducked = false;
 
         this.ctx = null;
         this.unlocked = false;
-        this.mode = 'menu'; // 'menu' | 'flight' | 'boss'
+        this.mode = 'menu';
         this._step = 0;
         this._nextStepTime = 0;
         this._turbineReady = false;
@@ -48,7 +49,7 @@ export class SoundEngine {
             this.ctx = new AudioCtx();
             this._setupBuses();
             this._createNoiseBuffer();
-            this._setupTurbine();
+            this._setupTurbineAndWind();
         }
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
@@ -103,9 +104,11 @@ export class SoundEngine {
         this._noiseBuffer = buf;
     }
 
-    _setupTurbine() {
+    _setupTurbineAndWind() {
         if (!this.ctx || !this._noiseBuffer) return;
         const ctx = this.ctx;
+
+        // Jet turbine core hum + roar
         this.turbineNoise = ctx.createBufferSource();
         this.turbineNoise.buffer = this._noiseBuffer;
         this.turbineNoise.loop = true;
@@ -113,7 +116,7 @@ export class SoundEngine {
         this.turbineFilter = ctx.createBiquadFilter();
         this.turbineFilter.type = 'bandpass';
         this.turbineFilter.frequency.value = 340;
-        this.turbineFilter.Q.value = 1.4;
+        this.turbineFilter.Q.value = 1.3;
 
         this.turbineOsc = ctx.createOscillator();
         this.turbineOsc.type = 'sawtooth';
@@ -131,8 +134,23 @@ export class SoundEngine {
         this.turbineOscGain.connect(this.turbineGain);
         this.turbineGain.connect(this.sfxGain);
 
+        // Supersonic wind rush scaling with Mach speed
+        this.windNoise = ctx.createBufferSource();
+        this.windNoise.buffer = this._noiseBuffer;
+        this.windNoise.loop = true;
+        this.windFilter = ctx.createBiquadFilter();
+        this.windFilter.type = 'highpass';
+        this.windFilter.frequency.value = 900;
+        this.windGain = ctx.createGain();
+        this.windGain.gain.value = 0.0;
+
+        this.windNoise.connect(this.windFilter);
+        this.windFilter.connect(this.windGain);
+        this.windGain.connect(this.sfxGain);
+
         this.turbineNoise.start();
         this.turbineOsc.start();
+        this.windNoise.start();
         this._turbineReady = true;
     }
 
@@ -140,9 +158,15 @@ export class SoundEngine {
         if (!this.ctx) return;
         const t = this.ctx.currentTime;
         const m = this.muted ? 0 : this.masterVol;
+        const duckFactor = this.ducked ? 0.5 : 1.0;
         this.masterGain.gain.setTargetAtTime(m, t, 0.03);
-        this.musicGain.gain.setTargetAtTime(this.musicVol, t, 0.03);
+        this.musicGain.gain.setTargetAtTime(this.musicVol * duckFactor, t, 0.08);
         this.sfxGain.gain.setTargetAtTime(this.sfxVol, t, 0.03);
+    }
+
+    setDucked(ducked) {
+        this.ducked = Boolean(ducked);
+        this._applyVolumes();
     }
 
     setMasterVolume(v) {
@@ -189,24 +213,30 @@ export class SoundEngine {
         }
     }
 
-    updateTurbine(activeFlight, speedRatio, boosting) {
+    updateTurbine(activeFlight, speedRatio, boosting, mach = 1.0) {
         if (!this._turbineReady || !this.ctx) return;
         const t = this.ctx.currentTime;
         if (!activeFlight) {
             this.turbineGain.gain.setTargetAtTime(0.0, t, 0.12);
+            this.windGain.gain.setTargetAtTime(0.0, t, 0.12);
             return;
         }
-        const targetGain = boosting ? 0.14 : 0.065;
-        const targetFreq = 320 + speedRatio * 480 + (boosting ? 460 : 0);
-        const oscFreq = 64 + speedRatio * 34 + (boosting ? 28 : 0);
+        const targetGain = boosting ? 0.15 : 0.065;
+        const targetFreq = 320 + speedRatio * 520 + (boosting ? 500 : 0);
+        const oscFreq = 64 + speedRatio * 36 + (boosting ? 30 : 0);
         this.turbineGain.gain.setTargetAtTime(targetGain, t, 0.08);
         this.turbineFilter.frequency.setTargetAtTime(targetFreq, t, 0.08);
         this.turbineOsc.frequency.setTargetAtTime(oscFreq, t, 0.08);
+
+        // Wind rush rises noticeably past Mach 1.0
+        const windAmt = Math.max(0, (mach - 0.95) * 0.075) + (boosting ? 0.04 : 0);
+        this.windGain.gain.setTargetAtTime(Math.min(0.11, windAmt), t, 0.08);
+        this.windFilter.frequency.setTargetAtTime(750 + mach * 520, t, 0.08);
     }
 
     update(dt) {
         if (!this.unlocked || !this.ctx || this.ctx.state !== 'running') return;
-        const stepDur = 0.125; // 120 BPM 16th-notes
+        const stepDur = 0.125;
         const now = this.ctx.currentTime;
         if (this._nextStepTime < now - 0.5) {
             this._nextStepTime = now + 0.05;
@@ -219,12 +249,10 @@ export class SoundEngine {
     }
 
     _scheduleStep(step, time) {
-        const ctx = this.ctx;
-        const rootScale = [55.0, 55.0, 65.41, 73.42, 61.74]; // A1, A1, C2, D2, B1
+        const rootScale = [55.0, 55.0, 65.41, 73.42, 61.74];
         const bar = Math.floor(step / 8);
         const root = rootScale[bar % rootScale.length];
 
-        // Layer 1: Ambient Menu/Hangar pads & shimmer arpeggio
         if (step % 8 === 0) {
             this._playTone(root * 2, time, 0.92, 'sine', 0.22, this.layerMenuGain, 900);
             this._playTone(root * 3, time, 0.92, 'triangle', 0.12, this.layerMenuGain, 1200);
@@ -235,21 +263,12 @@ export class SoundEngine {
             this._playTone(n, time, 0.18, 'triangle', 0.08, this.layerMenuGain, 1600);
         }
 
-        // Layer 2: Driving Aerial Synthwave Groove
         if (this.mode === 'flight' || this.mode === 'boss') {
-            // Punchy kick on quarter beats
-            if (step % 4 === 0) {
-                this._playKick(time, this.layerFlightGain, 0.42);
-            }
-            // Crisp snare on 2 & 4
-            if (step % 8 === 4) {
-                this._playSnare(time, this.layerFlightGain, 0.22);
-            }
-            // Driving 16th-note octave synth bass
+            if (step % 4 === 0) this._playKick(time, this.layerFlightGain, 0.42);
+            if (step % 8 === 4) this._playSnare(time, this.layerFlightGain, 0.22);
             const bassFreq = step % 2 === 0 ? root : root * 2;
             this._playTone(bassFreq, time, 0.105, 'sawtooth', 0.18, this.layerFlightGain, 680);
 
-            // Neon lead melody
             const leadPattern = [4, -1, 5, -1, 6, 8, 6, 5];
             const mult = leadPattern[step % 8];
             if (mult > 0) {
@@ -257,7 +276,6 @@ export class SoundEngine {
             }
         }
 
-        // Layer 3: Intense Boss Pulsing Arp & Heavy Bass
         if (this.mode === 'boss') {
             this._playTone(root * 1.5, time, 0.085, 'sawtooth', 0.16, this.layerBossGain, 980);
             const bossArp = [root * 4, root * 4.5, root * 6, root * 7.5];
@@ -322,6 +340,69 @@ export class SoundEngine {
         src.stop(time + 0.12);
     }
 
+    playAfterburnerIgnite() {
+        if (!this.unlocked || !this.ctx || !this._noiseBuffer) return;
+        const ctx = this.ctx;
+        const t = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = this._noiseBuffer;
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(220, t);
+        flt.frequency.exponentialRampToValueAtTime(1400, t + 0.25);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.01, t);
+        g.gain.linearRampToValueAtTime(0.28, t + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+        src.connect(flt);
+        flt.connect(g);
+        g.connect(this.sfxGain);
+        src.start(t);
+        src.stop(t + 0.44);
+    }
+
+    playSonicBoom() {
+        if (!this.unlocked || !this.ctx) return;
+        const ctx = this.ctx;
+        const t = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(125, t);
+        osc.frequency.exponentialRampToValueAtTime(28, t + 0.48);
+        g.gain.setValueAtTime(0.5, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+        osc.connect(g);
+        g.connect(this.sfxGain);
+        osc.start(t);
+        osc.stop(t + 0.52);
+        this.playAfterburnerIgnite();
+    }
+
+    playFlarePop() {
+        if (!this.unlocked || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        for (let i = 0; i < 3; i++) {
+            this._playSnare(t + i * 0.055, this.sfxGain, 0.22);
+            this._playTone(1700 + i * 240, t + i * 0.055, 0.05, 'triangle', 0.08, this.sfxGain, 4200);
+        }
+    }
+
+    playMathSuccess() {
+        if (!this.unlocked || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        this._playTone(587.33, t, 0.1, 'triangle', 0.18, this.sfxGain, 4500);
+        this._playTone(880.0, t + 0.08, 0.12, 'triangle', 0.18, this.sfxGain, 5000);
+        this._playTone(1174.66, t + 0.16, 0.26, 'sine', 0.2, this.sfxGain, 5500);
+    }
+
+    playMathWrong() {
+        if (!this.unlocked || !this.ctx) return;
+        const t = this.ctx.currentTime;
+        this._playTone(260, t, 0.16, 'sawtooth', 0.15, this.sfxGain, 1200);
+        this._playTone(195, t + 0.14, 0.24, 'sawtooth', 0.15, this.sfxGain, 900);
+    }
+
     playLaser(overdrive = false) {
         if (!this.unlocked || !this.ctx) return;
         const ctx = this.ctx;
@@ -332,7 +413,7 @@ export class SoundEngine {
         const base = (overdrive ? 1080 : 880) + (Math.random() - 0.5) * 90;
         osc.frequency.setValueAtTime(base, t);
         osc.frequency.exponentialRampToValueAtTime(170, t + 0.09);
-        g.gain.setValueAtTime(overdrive ? 0.14 : 0.10, t);
+        g.gain.setValueAtTime(overdrive ? 0.13 : 0.095, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.095);
         osc.connect(g);
         g.connect(this.sfxGain);

@@ -176,6 +176,11 @@ def create_app() -> Flask:
             accuracy=data.get("accuracy", 0.0),
             ship=data.get("ship", "valkyrie"),
             duration_sec=data.get("duration_sec", 0.0),
+            math_points=data.get("math_points", 0),
+            combat_points=data.get("combat_points", 0),
+            bonus_points=data.get("bonus_points", 0),
+            math_accuracy=data.get("math_accuracy", 0.0),
+            difficulty_class=data.get("difficulty_class", 6),
         )
         if err or result is None:
             return jsonify({"ok": False, "error": err or "Invalid score payload."}), 400

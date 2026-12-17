@@ -93,6 +93,12 @@ def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table});").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition};")
+
+
 def init_db(db_path: str | None = None) -> None:
     """Create schema tables and indices idempotently."""
     conn = get_connection(db_path)
@@ -112,6 +118,11 @@ def init_db(db_path: str | None = None) -> None:
                     preferred_ship TEXT NOT NULL DEFAULT 'valkyrie',
                     flights_played INTEGER NOT NULL DEFAULT 0,
                     last_score INTEGER NOT NULL DEFAULT 0,
+                    math_points INTEGER NOT NULL DEFAULT 0,
+                    combat_points INTEGER NOT NULL DEFAULT 0,
+                    bonus_points INTEGER NOT NULL DEFAULT 0,
+                    math_accuracy REAL NOT NULL DEFAULT 0.0,
+                    difficulty_class INTEGER NOT NULL DEFAULT 6,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -130,6 +141,11 @@ def init_db(db_path: str | None = None) -> None:
                     accuracy REAL NOT NULL DEFAULT 0.0,
                     ship TEXT NOT NULL DEFAULT 'valkyrie',
                     duration_sec REAL NOT NULL DEFAULT 0.0,
+                    math_points INTEGER NOT NULL DEFAULT 0,
+                    combat_points INTEGER NOT NULL DEFAULT 0,
+                    bonus_points INTEGER NOT NULL DEFAULT 0,
+                    math_accuracy REAL NOT NULL DEFAULT 0.0,
+                    difficulty_class INTEGER NOT NULL DEFAULT 6,
                     created_at TEXT NOT NULL
                 );
 
@@ -145,6 +161,12 @@ def init_db(db_path: str | None = None) -> None:
                 );
                 """
             )
+            for tbl in ("players", "scores"):
+                _ensure_column(conn, tbl, "math_points", "INTEGER NOT NULL DEFAULT 0")
+                _ensure_column(conn, tbl, "combat_points", "INTEGER NOT NULL DEFAULT 0")
+                _ensure_column(conn, tbl, "bonus_points", "INTEGER NOT NULL DEFAULT 0")
+                _ensure_column(conn, tbl, "math_accuracy", "REAL NOT NULL DEFAULT 0.0")
+                _ensure_column(conn, tbl, "difficulty_class", "INTEGER NOT NULL DEFAULT 6")
     finally:
         conn.close()
 
@@ -186,6 +208,7 @@ def _normalize_ship(ship: Any) -> str:
 
 
 def _row_to_player(row: sqlite3.Row, rank: int | None = None) -> dict[str, Any]:
+    keys = row.keys()
     data = {
         "id": row["id"],
         "username": row["username"],
@@ -197,6 +220,11 @@ def _row_to_player(row: sqlite3.Row, rank: int | None = None) -> dict[str, Any]:
         "preferred_ship": row["preferred_ship"],
         "flights_played": int(row["flights_played"]),
         "last_score": int(row["last_score"]),
+        "math_points": int(row["math_points"]) if "math_points" in keys else 0,
+        "combat_points": int(row["combat_points"]) if "combat_points" in keys else 0,
+        "bonus_points": int(row["bonus_points"]) if "bonus_points" in keys else 0,
+        "math_accuracy": round(float(row["math_accuracy"]), 1) if "math_accuracy" in keys else 0.0,
+        "difficulty_class": int(row["difficulty_class"]) if "difficulty_class" in keys else 6,
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -302,6 +330,11 @@ def submit_score(
     accuracy: Any = 0.0,
     ship: str = "valkyrie",
     duration_sec: Any = 0.0,
+    math_points: Any = 0,
+    combat_points: Any = 0,
+    bonus_points: Any = 0,
+    math_accuracy: Any = 0.0,
+    difficulty_class: Any = 6,
     db_path: str | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Record a flight run and update pilot statistics atomically."""
@@ -331,6 +364,13 @@ def submit_score(
     combo_val = round(_clamp_float(peak_combo, 1.0, 10.0, 1.0), 2)
     acc_val = round(_clamp_float(accuracy, 0.0, 100.0, 0.0), 1)
     dur_val = round(_clamp_float(duration_sec, 0.0, 86400.0, 0.0), 1)
+    math_pts = _clamp_int(math_points, 0, 99_999_999, 0)
+    combat_pts = _clamp_int(combat_points, 0, 99_999_999, 0)
+    bonus_pts = _clamp_int(bonus_points, 0, 99_999_999, 0)
+    if math_pts == 0 and combat_pts == 0 and bonus_pts == 0 and score_val > 0:
+        combat_pts = score_val
+    math_acc_val = round(_clamp_float(math_accuracy, 0.0, 100.0, 0.0), 1)
+    diff_cls = _clamp_int(difficulty_class, 5, 8, 6)
     ship_val = _normalize_ship(ship)
     key = clean.lower()
     now = _utc_now_iso()
@@ -362,8 +402,10 @@ def submit_score(
                         username, username_key, best_score, highest_zone,
                         bosses_defeated, peak_combo, best_accuracy,
                         preferred_ship, flights_played, last_score,
+                        math_points, combat_points, bonus_points,
+                        math_accuracy, difficulty_class,
                         created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         clean,
@@ -375,6 +417,11 @@ def submit_score(
                         acc_val,
                         ship_val,
                         score_val,
+                        math_pts,
+                        combat_pts,
+                        bonus_pts,
+                        math_acc_val,
+                        diff_cls,
                         now,
                         now,
                     ),
@@ -392,6 +439,11 @@ def submit_score(
                 new_bosses = int(row["bosses_defeated"]) + boss_val
                 new_combo = max(float(row["peak_combo"]), combo_val)
                 new_acc = acc_val if score_val >= prev_best else max(float(row["best_accuracy"]), acc_val)
+                new_math_pts = math_pts if score_val >= prev_best else int(row["math_points"])
+                new_combat_pts = combat_pts if score_val >= prev_best else int(row["combat_points"])
+                new_bonus_pts = bonus_pts if score_val >= prev_best else int(row["bonus_points"])
+                new_math_acc = math_acc_val if score_val >= prev_best else max(float(row["math_accuracy"]), math_acc_val)
+                new_diff_cls = diff_cls if score_val >= prev_best else int(row["difficulty_class"])
                 conn.execute(
                     """
                     UPDATE players
@@ -403,6 +455,11 @@ def submit_score(
                         preferred_ship = ?,
                         flights_played = flights_played + 1,
                         last_score = ?,
+                        math_points = ?,
+                        combat_points = ?,
+                        bonus_points = ?,
+                        math_accuracy = ?,
+                        difficulty_class = ?,
                         updated_at = ?
                     WHERE id = ?
                     """,
@@ -414,6 +471,11 @@ def submit_score(
                         new_acc,
                         ship_val,
                         score_val,
+                        new_math_pts,
+                        new_combat_pts,
+                        new_bonus_pts,
+                        new_math_acc,
+                        new_diff_cls,
                         now,
                         player_id,
                     ),
@@ -423,8 +485,10 @@ def submit_score(
                 """
                 INSERT INTO scores (
                     player_id, username, score, zone, bosses_defeated,
-                    peak_combo, accuracy, ship, duration_sec, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    peak_combo, accuracy, ship, duration_sec,
+                    math_points, combat_points, bonus_points,
+                    math_accuracy, difficulty_class, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     player_id,
@@ -436,6 +500,11 @@ def submit_score(
                     acc_val,
                     ship_val,
                     dur_val,
+                    math_pts,
+                    combat_pts,
+                    bonus_pts,
+                    math_acc_val,
+                    diff_cls,
                     now,
                 ),
             )
@@ -674,6 +743,11 @@ def export_leaderboard_csv(db_path: str | None = None) -> str:
             "Rank",
             "Pilot",
             "Best Score",
+            "Math Points",
+            "Combat Points",
+            "Bonus Points",
+            "Math Accuracy %",
+            "Difficulty Class",
             "Highest Zone",
             "Bosses Defeated",
             "Peak Combo",
@@ -689,6 +763,11 @@ def export_leaderboard_csv(db_path: str | None = None) -> str:
                 idx,
                 row["username"],
                 int(row["best_score"]),
+                int(row["math_points"]),
+                int(row["combat_points"]),
+                int(row["bonus_points"]),
+                f"{float(row['math_accuracy']):.1f}",
+                f"Class {int(row['difficulty_class'])}",
                 int(row["highest_zone"]),
                 int(row["bosses_defeated"]),
                 f"{float(row['peak_combo']):.2f}",

@@ -1,3 +1,4 @@
+import * as THREE from '../vendor/three.module.js';
 import { GameEngine } from './engine.js';
 import {
     SHIPS,
@@ -10,6 +11,7 @@ import {
 import { WorldManager, ZONE_DEFS } from './world.js';
 import { SoundEngine } from './audio.js';
 import { CombatManager } from './combat.js';
+import { MathSession } from './math-bank.js';
 
 const FSM = {
     MENU: 'MENU',
@@ -19,6 +21,8 @@ const FSM = {
     BOSS_WARNING: 'BOSS_WARNING',
     BOSS_FIGHT: 'BOSS_FIGHT',
     BOSS_SLOWMO: 'BOSS_SLOWMO',
+    MATH_SLOW_ENTRY: 'MATH_SLOW_ENTRY',
+    MATH_MODAL: 'MATH_MODAL',
     PAUSED: 'PAUSED',
     GAME_OVER: 'GAME_OVER',
 };
@@ -46,6 +50,10 @@ class AetherStrikeApp {
         this.world = new WorldManager(this.engine);
         this.hangar = new HangarShowcase(this.engine.scene, this.engine.camera, this.canvas);
         this.combat = new CombatManager(this.engine, this.world, this.audio);
+
+        const savedClass = parseInt(localStorage.getItem('aether_class') || '6', 10) || 6;
+        this.difficultyClass = [5, 6, 7, 8].includes(savedClass) ? savedClass : 6;
+        this.mathSession = new MathSession(this.difficultyClass);
 
         this.state = FSM.MENU;
         this.prevActiveState = FSM.FLYING;
@@ -83,16 +91,46 @@ class AetherStrikeApp {
         this._lastTapRight = 0;
         this._toastTimeout = null;
         this._launchTimer = 0;
+        this._mathSlowTimer = 0;
+        this._mathResumeTimer = null;
+        this._activeQuestion = null;
+        this._mathCountdown = 15.0;
+        this._mathAnswered = false;
         this._shadersWarmed = false;
+
+        this._menuS = 0;
+        this._menuLookPt = new THREE.Vector3();
+        this._menuFrame = {
+            pos: new THREE.Vector3(),
+            tangent: new THREE.Vector3(),
+            right: new THREE.Vector3(),
+            up: new THREE.Vector3(),
+            curvature: 0,
+            slope: 0,
+            bankAngle: 0,
+            s: 0,
+        };
+        this._camFrame = {
+            pos: new THREE.Vector3(),
+            tangent: new THREE.Vector3(),
+            right: new THREE.Vector3(),
+            up: new THREE.Vector3(),
+            curvature: 0,
+            slope: 0,
+            bankAngle: 0,
+            s: 0,
+        };
 
         this.shipState = null;
         this.contrails = null;
+        this.radarCtx = document.getElementById('threatRadar').getContext('2d');
 
         this._rebuildPlayerShip();
         this._bindCombatCallbacks();
         this._bindUI();
         this._bindInputs();
         this._initHangarUI();
+        this._syncClassUI();
         this._syncSettingsUI();
         this._connectSSE();
         this._flushOfflineQueue();
@@ -118,12 +156,34 @@ class AetherStrikeApp {
                 this.engine.scene.remove(r.mesh);
             }
         }
-        this.shipState = buildStarfighter(this.selectedShipId, this.liveryIdx, this.thrusterIdx);
+        this.shipState = buildStarfighter(
+            this.selectedShipId,
+            this.liveryIdx,
+            this.thrusterIdx,
+            this.engine.assets.hull
+        );
         this.engine.scene.add(this.shipState.root);
         this.contrails = new WingtipContrails(this.engine.scene, this.shipState.spec.wingtips);
         const thr = THRUSTER_COLORS[this.thrusterIdx % THRUSTER_COLORS.length];
         this.contrails.setColor(thr.glow);
         this.contrails.hide();
+        this._syncMenuHeroJet();
+    }
+
+    _syncMenuHeroJet() {
+        const spec = SHIPS[this.selectedShipId];
+        const img = document.getElementById('menuHeroJetImg');
+        const name = document.getElementById('menuHeroJetName');
+        const role = document.getElementById('menuHeroJetRole');
+        if (img && spec.thumb) img.src = spec.thumb;
+        if (name) name.textContent = spec.name;
+        if (role) role.textContent = spec.role;
+    }
+
+    _syncClassUI() {
+        document.querySelectorAll('.class-btn').forEach((b) => {
+            b.classList.toggle('active', Number(b.dataset.class) === this.difficultyClass);
+        });
     }
 
     _bindCombatCallbacks() {
@@ -143,6 +203,9 @@ class AetherStrikeApp {
             const zDef = ZONE_DEFS[(zone - 1) % 3];
             this._enterState(FSM.FLYING);
             this.showToast(`ENTERING ${zDef.name}!`);
+        };
+        this.combat.callbacks.onMathGateEntered = () => {
+            this._beginMathGateSequence();
         };
         this.combat.callbacks.onGameOver = () => {
             this._handleGameOver();
@@ -179,8 +242,8 @@ class AetherStrikeApp {
         const hangar = document.getElementById('screenHangar');
         const hud = document.getElementById('hudRoot');
         const reticle = document.getElementById('reticleLayer');
-        const touch = document.getElementById('touchControls');
         const pause = document.getElementById('screenPause');
+        const mathModal = document.getElementById('mathGateModal');
         const go = document.getElementById('screenGameOver');
         const bossWarn = document.getElementById('bossWarningBanner');
         const bossWrap = document.getElementById('bossHealthWrap');
@@ -188,6 +251,7 @@ class AetherStrikeApp {
         menu.classList.toggle('hidden', next !== FSM.MENU);
         hangar.classList.toggle('hidden', next !== FSM.HANGAR);
         pause.classList.toggle('hidden', next !== FSM.PAUSED);
+        mathModal.classList.toggle('hidden', next !== FSM.MATH_MODAL);
         go.classList.toggle('hidden', next !== FSM.GAME_OVER);
 
         const inFlight =
@@ -196,10 +260,15 @@ class AetherStrikeApp {
             next === FSM.BOSS_WARNING ||
             next === FSM.BOSS_FIGHT ||
             next === FSM.BOSS_SLOWMO ||
+            next === FSM.MATH_SLOW_ENTRY ||
+            next === FSM.MATH_MODAL ||
             next === FSM.PAUSED;
 
         hud.classList.toggle('hidden', !inFlight);
-        reticle.classList.toggle('hidden', !inFlight || next === FSM.PAUSED || next === FSM.LAUNCH_INTRO);
+        reticle.classList.toggle(
+            'hidden',
+            !inFlight || next === FSM.PAUSED || next === FSM.LAUNCH_INTRO || next === FSM.MATH_MODAL
+        );
         this._syncTouchControlsVisibility();
 
         bossWarn.classList.toggle('hidden', next !== FSM.BOSS_WARNING);
@@ -208,15 +277,97 @@ class AetherStrikeApp {
         this.hangar.setVisible(next === FSM.HANGAR);
         this.shipState.root.visible = next !== FSM.MENU && next !== FSM.GAME_OVER;
 
+        this.audio.setDucked(next === FSM.MATH_SLOW_ENTRY || next === FSM.MATH_MODAL);
+
         if (next === FSM.MENU || next === FSM.HANGAR || next === FSM.GAME_OVER) {
             this.audio.setMusicMode('menu');
-            this.audio.updateTurbine(false, 0, false);
+            this.audio.updateTurbine(false, 0, false, 1.0);
             this.contrails.hide();
         } else if (next === FSM.FLYING || next === FSM.LAUNCH_INTRO) {
             this.audio.setMusicMode('flight');
         } else if (next === FSM.BOSS_WARNING || next === FSM.BOSS_FIGHT) {
             this.audio.setMusicMode('boss');
         }
+    }
+
+    _beginMathGateSequence() {
+        if (this.state === FSM.MATH_SLOW_ENTRY || this.state === FSM.MATH_MODAL) return;
+        this.prevActiveState = this.state === FSM.BOSS_FIGHT ? FSM.BOSS_FIGHT : FSM.FLYING;
+        this._mathSlowTimer = 0.4;
+        this.audio.playPickup();
+        this._enterState(FSM.MATH_SLOW_ENTRY);
+    }
+
+    _openMathModal() {
+        this._activeQuestion = this.mathSession.nextQuestion();
+        this._mathCountdown = 15.0;
+        this._mathAnswered = false;
+
+        document.getElementById('mathClassBadge').textContent = `TACTICAL OVERRIDE CODE — CLASS ${this._activeQuestion.cls}`;
+        document.getElementById('mathTopicBadge').textContent = this._activeQuestion.topic.toUpperCase();
+        document.getElementById('mathPrompt').textContent = this._activeQuestion.prompt;
+        document.getElementById('mathTimerText').textContent = '15.0s';
+        document.getElementById('mathTimerBar').style.width = '100%';
+        document.getElementById('mathFeedback').classList.add('hidden');
+
+        const grid = document.getElementById('mathOptionsGrid');
+        grid.innerHTML = '';
+        const letters = ['A', 'B', 'C', 'D'];
+        this._activeQuestion.options.forEach((optText, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'math-opt-btn';
+            btn.dataset.idx = String(idx);
+            btn.innerHTML = `<span class="math-opt-key">${idx + 1}</span><span><strong>${letters[idx]}:</strong> ${optText}</span>`;
+            btn.addEventListener('click', () => this._submitMathAnswer(idx));
+            grid.appendChild(btn);
+        });
+
+        this._enterState(FSM.MATH_MODAL);
+    }
+
+    _submitMathAnswer(chosenIdx) {
+        if (this._mathAnswered || this.state !== FSM.MATH_MODAL || !this._activeQuestion) return;
+        this._mathAnswered = true;
+        const q = this._activeQuestion;
+        const isCorrect = chosenIdx === q.answerIndex;
+
+        const buttons = document.querySelectorAll('#mathOptionsGrid .math-opt-btn');
+        buttons.forEach((b, idx) => {
+            b.disabled = true;
+            if (idx === q.answerIndex) b.classList.add('is-correct');
+            else if (idx === chosenIdx && !isCorrect) b.classList.add('is-wrong');
+        });
+
+        const fb = document.getElementById('mathFeedback');
+        const title = document.getElementById('mathFeedbackTitle');
+        const exp = document.getElementById('mathExplanation');
+        fb.classList.remove('hidden', 'ok', 'bad');
+
+        const res = this.mathSession.recordResult(isCorrect, this._mathCountdown);
+        if (isCorrect) {
+            this.combat.addMathPoints(res.pointsAwarded);
+            this.combat.applyMathOverdriveReward();
+            this.audio.playMathSuccess();
+            fb.classList.add('ok');
+            title.textContent = `✓ OVERRIDE VERIFIED (+${res.pointsAwarded} MATH PTS) — SUPERSONIC OVERDRIVE ENGAGED!`;
+            exp.textContent = q.explanation;
+        } else {
+            this.audio.playMathWrong();
+            fb.classList.add('bad');
+            title.textContent = chosenIdx < 0 ? `⏱ OVERRIDE TIMED OUT — Correct: ${q.answerText}` : `✕ INCORRECT — Correct: ${q.answerText}`;
+            exp.textContent = q.explanation;
+        }
+
+        clearTimeout(this._mathResumeTimer);
+        this._mathResumeTimer = setTimeout(() => {
+            if (this.state === FSM.MATH_MODAL) {
+                this._enterState(this.prevActiveState || FSM.FLYING);
+                if (isCorrect) {
+                    this.showToast(`SUPERSONIC MATH OVERDRIVE! +${res.pointsAwarded} PTS`);
+                }
+            }
+        }, isCorrect ? 1200 : 2300);
     }
 
     async _ensurePilotRegistered() {
@@ -243,7 +394,6 @@ class AetherStrikeApp {
             if (data.leaderboard) this._renderLeaderboard(data.leaderboard);
             return true;
         } catch {
-            // Allow offline play if network temporarily unavailable
             if (raw.length >= 2 && raw.length <= 18) {
                 this.pilotName = raw;
                 localStorage.setItem('aether_pilot', this.pilotName);
@@ -257,6 +407,7 @@ class AetherStrikeApp {
 
     async _startMission() {
         this.audio.unlock();
+        clearTimeout(this._mathResumeTimer);
         const ok = await this._ensurePilotRegistered();
         if (!ok) return;
 
@@ -271,9 +422,12 @@ class AetherStrikeApp {
             this._shadersWarmed = true;
         }
 
+        this.mathSession.setClass(this.difficultyClass);
+        this.mathSession.resetStats();
         this.combat.resetRun(SHIPS[this.selectedShipId]);
-        this.shipState.root.position.set(0, -1, 0);
-        this.shipState.root.rotation.set(0, 0, 0);
+        this.world.sampleFrame(0, this._camFrame);
+        this.shipState.root.position.copy(this._camFrame.pos);
+        this.world.orientMeshAlongSpline(this.shipState.root, this._camFrame);
         this.contrails.reset(this.shipState.root);
         this._launchTimer = 0.95;
         this._enterState(FSM.LAUNCH_INTRO);
@@ -281,19 +435,28 @@ class AetherStrikeApp {
     }
 
     async _handleGameOver() {
+        clearTimeout(this._mathResumeTimer);
         this._enterState(FSM.GAME_OVER);
         const s = this.combat.stats;
         const accuracy = s.shotsFired > 0 ? Math.min(100, (s.shotsHit / s.shotsFired) * 100) : 0;
+        const mathAcc = this.mathSession.getAccuracyPct();
 
-        document.getElementById('goPilotName').textContent = `${this.pilotName || 'PILOT'} · ${SHIPS[this.selectedShipId].name}`;
+        document.getElementById('goPilotName').textContent = `${this.pilotName || 'PILOT'} · ${SHIPS[this.selectedShipId].name} · Class ${this.difficultyClass}`;
         document.getElementById('goScore').textContent = s.score.toLocaleString();
-        document.getElementById('goZone').textContent = `Zone ${s.zone}`;
-        document.getElementById('goBosses').textContent = String(s.bossesDefeated);
-        document.getElementById('goComboAcc').textContent = `×${s.peakCombo.toFixed(2)} / ${accuracy.toFixed(1)}%`;
+        document.getElementById('goMathPts').textContent = s.mathPoints.toLocaleString();
+        document.getElementById('goCombatPts').textContent = s.combatPoints.toLocaleString();
+        document.getElementById('goBonusPts').textContent = s.bonusPoints.toLocaleString();
+        document.getElementById('goMathAcc').textContent = `${mathAcc.toFixed(1)}%`;
+        document.getElementById('goZoneBoss').textContent = `Z${s.zone} / ${s.bossesDefeated}`;
 
         const payload = {
             username: this.pilotName || 'ACE-1',
             score: s.score,
+            math_points: s.mathPoints,
+            combat_points: s.combatPoints,
+            bonus_points: s.bonusPoints,
+            math_accuracy: mathAcc,
+            difficulty_class: this.difficultyClass,
             zone: s.zone,
             bosses_defeated: s.bossesDefeated,
             peak_combo: s.peakCombo,
@@ -384,7 +547,6 @@ class AetherStrikeApp {
         this.leaderboardMaximized = next;
 
         if (next) {
-            // Ensure Menu overlay is visible so leaderboardPanel renders cleanly inside it
             document.getElementById('screenMenu').classList.remove('hidden');
             panel.classList.add('is-maximized');
             document.body.classList.add('leaderboard-solo');
@@ -407,7 +569,13 @@ class AetherStrikeApp {
             btn.type = 'button';
             btn.className = `ship-card ${ship.id === this.selectedShipId ? 'active' : ''}`;
             btn.dataset.shipId = ship.id;
-            btn.innerHTML = `<div class="ship-card-name">${ship.name}</div><div class="ship-card-role">${ship.role}</div>`;
+            btn.innerHTML = `
+                <img class="ship-card-thumb" src="${ship.thumb}" alt="${ship.name}" />
+                <div>
+                    <div class="ship-card-name">${ship.name}</div>
+                    <div class="ship-card-role">${ship.role}</div>
+                </div>
+            `;
             btn.addEventListener('click', () => {
                 this.audio.unlock();
                 this.selectedShipId = ship.id;
@@ -482,6 +650,15 @@ class AetherStrikeApp {
     _bindUI() {
         const unlock = () => this.audio.unlock();
 
+        document.querySelectorAll('.class-btn').forEach((b) => {
+            b.addEventListener('click', () => {
+                this.difficultyClass = Number(b.dataset.class);
+                localStorage.setItem('aether_class', String(this.difficultyClass));
+                this.mathSession.setClass(this.difficultyClass);
+                this._syncClassUI();
+            });
+        });
+
         document.getElementById('btnEnterHangar').addEventListener('click', async () => {
             unlock();
             if (await this._ensurePilotRegistered()) {
@@ -492,7 +669,6 @@ class AetherStrikeApp {
         document.getElementById('btnHangarBack').addEventListener('click', () => this._enterState(FSM.MENU));
         document.getElementById('btnLaunchMission').addEventListener('click', () => this._startMission());
 
-        // Settings buttons
         const openSettings = () => {
             unlock();
             document.getElementById('settingsModal').classList.remove('hidden');
@@ -500,7 +676,7 @@ class AetherStrikeApp {
         document.getElementById('btnOpenSettings').addEventListener('click', openSettings);
         document.getElementById('btnHangarSettings').addEventListener('click', openSettings);
         document.getElementById('btnHudSettings').addEventListener('click', () => {
-            if (this.state !== FSM.PAUSED) {
+            if (this.state !== FSM.PAUSED && this.state !== FSM.MATH_MODAL) {
                 this.prevActiveState = this.state;
                 this._enterState(FSM.PAUSED);
             }
@@ -511,7 +687,6 @@ class AetherStrikeApp {
             document.getElementById('settingsModal').classList.add('hidden');
         });
 
-        // Graphics Presets
         document.querySelectorAll('.preset-btn').forEach((b) => {
             b.addEventListener('click', () => {
                 this.engine.applyPreset(b.dataset.preset);
@@ -519,7 +694,6 @@ class AetherStrikeApp {
             });
         });
 
-        // FPS & Auto-Fire & Mute
         document.getElementById('btnToggleFps').addEventListener('click', () => {
             this.showFps = !this.showFps;
             localStorage.setItem('aether_show_fps', this.showFps ? '1' : '0');
@@ -557,7 +731,6 @@ class AetherStrikeApp {
             this._syncSettingsUI();
         });
 
-        // HUD Camera & Pause
         document.getElementById('btnHudCamera').addEventListener('click', () => {
             const cam = this.engine.cycleCameraMode();
             this.showToast(`CAMERA: ${cam.toUpperCase()}`);
@@ -568,7 +741,6 @@ class AetherStrikeApp {
         document.getElementById('btnPauseHangar').addEventListener('click', () => this._enterState(FSM.HANGAR));
         document.getElementById('btnPauseMenu').addEventListener('click', () => this._enterState(FSM.MENU));
 
-        // Game Over actions
         document.getElementById('btnPlayAgain').addEventListener('click', () => this._startMission());
         document.getElementById('btnGoHangar').addEventListener('click', () => this._enterState(FSM.HANGAR));
         document.getElementById('btnNextPlayer').addEventListener('click', () => {
@@ -582,7 +754,6 @@ class AetherStrikeApp {
             this._toggleMaximizeLeaderboard(true);
         });
 
-        // Leaderboard Maximize + Refresh + Organizer PIN
         document.getElementById('btnMaximizeBoard').addEventListener('click', () => {
             this._toggleMaximizeLeaderboard();
         });
@@ -635,6 +806,7 @@ class AetherStrikeApp {
             const res = await fetch('/api/admin/reset-event', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': this.adminPin },
+                body: JSON.stringify({ pin: this.adminPin }),
             });
             if (res.ok) {
                 const data = await res.json();
@@ -691,6 +863,13 @@ class AetherStrikeApp {
             this.audio.unlock();
             const code = e.code;
 
+            if (this.state === FSM.MATH_MODAL && !this._mathAnswered) {
+                if (code === 'Digit1' || code === 'Numpad1') { this._submitMathAnswer(0); return; }
+                if (code === 'Digit2' || code === 'Numpad2') { this._submitMathAnswer(1); return; }
+                if (code === 'Digit3' || code === 'Numpad3') { this._submitMathAnswer(2); return; }
+                if (code === 'Digit4' || code === 'Numpad4') { this._submitMathAnswer(3); return; }
+            }
+
             if (code === 'Escape') {
                 if (this.leaderboardMaximized) {
                     this._toggleMaximizeLeaderboard(false);
@@ -746,7 +925,6 @@ class AetherStrikeApp {
             this.input.keys.delete(e.code);
         });
 
-        // Mouse Fire & Right-Click Missiles on canvas
         this.canvas.addEventListener('mousedown', (e) => {
             this.audio.unlock();
             if (this.state !== FSM.FLYING && this.state !== FSM.BOSS_WARNING && this.state !== FSM.BOSS_FIGHT) {
@@ -760,7 +938,6 @@ class AetherStrikeApp {
         });
         this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-        // Mobile Virtual Stick & Touch Action Buttons
         const stickBase = document.getElementById('touchStickBase');
         const stickKnob = document.getElementById('touchStickKnob');
         let stickPointerId = null;
@@ -877,9 +1054,9 @@ class AetherStrikeApp {
                 <td class="tabular">#${p.rank}</td>
                 <td>${esc(p.username)}</td>
                 <td class="tabular">${Number(p.best_score).toLocaleString()}</td>
+                <td class="tabular" style="color:var(--cyan);">${Number(p.math_points || 0).toLocaleString()}</td>
                 <td class="tabular">Z${p.highest_zone}</td>
                 <td class="tabular">${p.bosses_defeated}</td>
-                <td class="tabular">×${Number(p.peak_combo).toFixed(2)}</td>
                 <td style="text-transform:uppercase;">${esc(p.preferred_ship)}</td>
                 ${orgCell}
             </tr>`;
@@ -921,6 +1098,63 @@ class AetherStrikeApp {
         this.input.boost = k.has('ShiftLeft') || k.has('ShiftRight') || this.input.touchBoost;
     }
 
+    _drawThreatRadar() {
+        const ctx = this.radarCtx;
+        if (!ctx) return;
+        const w = 82;
+        const h = 82;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const p = this.combat.player;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Radar rings & sweep cross
+        ctx.strokeStyle = 'rgba(36, 232, 255, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 35, 0, Math.PI * 2);
+        ctx.moveTo(cx, 3);
+        ctx.lineTo(cx, h - 3);
+        ctx.moveTo(3, cy);
+        ctx.lineTo(w - 3, cy);
+        ctx.stroke();
+
+        // Player center chevron
+        ctx.fillStyle = '#24e8ff';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 5);
+        ctx.lineTo(cx + 4, cy + 4);
+        ctx.lineTo(cx - 4, cy + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        const plot = (ds, lx, color, radius = 2.6) => {
+            if (Math.abs(ds) > 300) return;
+            const rx = cx + Math.max(-32, Math.min(32, (lx - p.x) * 1.15));
+            const ry = cy - Math.max(-32, Math.min(32, (ds / 280) * 34));
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+            ctx.fill();
+        };
+
+        for (const r of this.world.rings) {
+            if (!r.collected) plot(this.world.signedDeltaS(r.s, p.s), r.lx, '#1ef59c', 2.0);
+        }
+        for (const mg of this.world.mathGates) {
+            if (!mg.triggered) plot(this.world.signedDeltaS(mg.s, p.s), mg.lx, '#ffbe3b', 3.4);
+        }
+        for (const e of this.combat.enemies) {
+            if (!e.active) continue;
+            plot(this.world.signedDeltaS(e.s, p.s), e.lx, e.type === 'gate' ? '#ff69b4' : '#ff3b5c', 2.4);
+        }
+        if (this.combat.bossState === 'active') {
+            plot(this.world.signedDeltaS(this.combat.bossPos.s, p.s), this.combat.bossPos.lx, '#ff2a55', 4.5);
+        }
+    }
+
     _updateHud() {
         const p = this.combat.player;
         const s = this.combat.stats;
@@ -929,9 +1163,22 @@ class AetherStrikeApp {
         document.getElementById('hudScore').textContent = s.score.toLocaleString();
         const comboEl = document.getElementById('hudCombo');
         comboEl.textContent = `×${s.combo.toFixed(2)}`;
-        comboEl.classList.toggle('hot', s.combo >= 2.5);
+        comboEl.classList.toggle('hot', s.combo >= 2.2);
 
+        document.getElementById('hudMathStreak').textContent = `Σ STREAK ${this.mathSession.streak}`;
         document.getElementById('hudZone').textContent = `${zDef.shortName} · WAVE ${s.wave}`;
+
+        // Curvature Turn Indicator
+        const turnMsg = this.world.getUpcomingTurnWarning(p.s);
+        const turnEl = document.getElementById('turnWarningPill');
+        turnEl.classList.toggle('hidden', !turnMsg);
+        if (turnMsg) turnEl.textContent = turnMsg;
+
+        // Center Artificial Horizon Pitch Ladder
+        const ladder = document.getElementById('pitchLadder');
+        const bankDeg = ((-p.roll - this._camFrame.bankAngle) * 180) / Math.PI;
+        const pitchPx = p.pitch * 45;
+        ladder.style.transform = `translateY(${pitchPx.toFixed(1)}px) rotate(${bankDeg.toFixed(1)}deg)`;
 
         const hullPct = Math.max(0, Math.round((p.hp / p.maxHp) * 100));
         document.getElementById('hudHullText').textContent = `${hullPct}%`;
@@ -941,15 +1188,18 @@ class AetherStrikeApp {
         document.getElementById('hudBoostText').textContent = `${boostPct}%`;
         document.getElementById('hudBoostBar').style.width = `${boostPct}%`;
 
-        const mach = (p.forwardSpeed / 84).toFixed(2);
-        document.getElementById('hudMach').textContent = `MACH ${mach}`;
+        document.getElementById('hudMach').textContent = `MACH ${p.mach.toFixed(2)}`;
         document.getElementById('hudMissiles').textContent = `MISSILES ${p.missiles} / ${p.maxMissiles}`;
+        document.getElementById('hudFlareBadge').textContent = p.rolling ? 'FLARES DEPLOYED!' : 'FLARES READY [Q/E]';
 
         document.getElementById('hudShieldBadge').classList.toggle('hidden', p.shieldCharges <= 0);
         const odBadge = document.getElementById('hudOverdriveBadge');
-        odBadge.classList.toggle('hidden', p.overdriveTimer <= 0);
-        if (p.overdriveTimer > 0) {
-            odBadge.textContent = `OVERDRIVE ${Math.ceil(p.overdriveTimer)}s`;
+        const activeTimer = p.supersonicMathTimer > 0 ? p.supersonicMathTimer : p.overdriveTimer;
+        odBadge.classList.toggle('hidden', activeTimer <= 0);
+        if (p.supersonicMathTimer > 0) {
+            odBadge.textContent = `MATH OVERDRIVE ${Math.ceil(p.supersonicMathTimer)}s`;
+        } else if (p.overdriveTimer > 0) {
+            odBadge.textContent = `TRI-LASER ${Math.ceil(p.overdriveTimer)}s`;
         }
 
         if (this.showFps) {
@@ -962,7 +1212,8 @@ class AetherStrikeApp {
             document.getElementById('bossHpFill').style.width = `${pct}%`;
         }
 
-        // Reticle & Homing Brackets
+        this._drawThreatRadar();
+
         const ret = this.combat.getReticleData(this.engine.camera, window.innerWidth, window.innerHeight);
         const crosshair = document.getElementById('aimCrosshair');
         crosshair.style.left = `${ret.aimX}px`;
@@ -988,7 +1239,7 @@ class AetherStrikeApp {
     }
 
     _loop(nowMs) {
-        requestAnimationFrame((t) => this._loop(t));
+        const frameStart = performance.now();
         const rawDt = (nowMs - this._lastFrameMs) / 1000;
         this._lastFrameMs = nowMs;
         const dt = Math.min(rawDt, 0.05);
@@ -1005,37 +1256,77 @@ class AetherStrikeApp {
         this.engine.trackAdaptiveFps(rawDt, activeCombat);
 
         if (this.state === FSM.MENU || this.state === FSM.GAME_OVER) {
-            this.world.update(dt, timeSec, 52, true);
-            this.engine.camera.position.set(Math.sin(timeSec * 0.25) * 4, 4.2, 16);
-            this.engine.camera.lookAt(0, 1.5, -80);
+            this._menuS = this.world.wrapS(this._menuS + dt * 42);
+            this.world.sampleFrame(this._menuS, this._menuFrame);
+            this.world.update(dt, timeSec, this._menuS, 42, true);
+            this.engine.camera.position
+                .copy(this._menuFrame.pos)
+                .addScaledVector(this._menuFrame.up, 7.5)
+                .addScaledVector(this._menuFrame.right, Math.sin(timeSec * 0.28) * 5);
+            this._menuLookPt.copy(this._menuFrame.pos).addScaledVector(this._menuFrame.tangent, 110);
+            this.engine.camera.up.set(0, 1, 0);
+            this.engine.camera.lookAt(this._menuLookPt);
             this.engine.skyMesh.position.copy(this.engine.camera.position);
         } else if (this.state === FSM.HANGAR) {
-            this.world.update(dt, timeSec, 18, true);
+            this.world.update(dt, timeSec, 0, 18, true);
             this.hangar.update(this.shipState.root, dt, timeSec);
-            this.shipState.updateVisuals(timeSec, 0, 0, false, 0, 0);
+            this.shipState.updateVisuals(timeSec, 0, 0, false, 0, 0, 0, 1.0);
         } else if (this.state === FSM.LAUNCH_INTRO) {
             this._launchTimer -= dt;
             const t = 1 - Math.max(0, this._launchTimer) / 0.95;
-            this.shipState.root.position.set(0, -2 + t * 2, 10 - t * 10);
-            this.shipState.root.rotation.set((1 - t) * 0.14, 0, (1 - t) * 0.5);
-            this.shipState.updateVisuals(timeSec, 0, 0, true, 0, 0);
-            this.contrails.update(this.shipState.root, dt, 130, true);
-            this.world.update(dt, timeSec, 130, true);
-            this.engine.updateSpeedStreaks(dt, 130, true);
-            this.engine.updateCamera(this.combat.player, dt, 'flight');
+            this.combat.player.s = this.world.wrapS(this.combat.player.s + dt * 130);
+            this.world.sampleFrame(this.combat.player.s, this._camFrame);
+            this.shipState.root.position
+                .copy(this._camFrame.pos)
+                .addScaledVector(this._camFrame.up, -2 + t * 2);
+            this.world.orientMeshAlongSpline(this.shipState.root, this._camFrame, (1 - t) * 0.5, (1 - t) * 0.14);
+            this.shipState.updateVisuals(timeSec, 0, 0, true, 0, 0, 0, 1.25);
+            this.contrails.update(this.shipState.root, dt, this._camFrame.tangent, 130, 0.85);
+            this.world.update(dt, timeSec, this.combat.player.s, 130, true);
+            this.engine.updateSpeedStreaks(dt, this._camFrame, 130, true, this.world);
+            this.engine.updateSplineCamera(this.combat.player, this._camFrame, dt);
             if (this._launchTimer <= 0) {
                 this._enterState(FSM.FLYING);
+            }
+        } else if (this.state === FSM.MATH_SLOW_ENTRY) {
+            this._mathSlowTimer -= dt;
+            this.combat.update(rawDt * 0.18, timeSec, this.input, this.shipState, this.contrails);
+            this.world.sampleFrame(this.combat.player.s, this._camFrame);
+            this.engine.updateSplineCamera(this.combat.player, this._camFrame, dt);
+            this._updateHud();
+            if (this._mathSlowTimer <= 0) {
+                this._openMathModal();
+            }
+        } else if (this.state === FSM.MATH_MODAL) {
+            // Synchronously freezes enemy spline movement, fire, missiles, hull drain & timer!
+            this.audio.updateTurbine(false, 0, false, 1.0);
+            if (!this._mathAnswered) {
+                this._mathCountdown = Math.max(0, this._mathCountdown - dt);
+                document.getElementById('mathTimerText').textContent = `${this._mathCountdown.toFixed(1)}s`;
+                document.getElementById('mathTimerBar').style.width = `${(this._mathCountdown / 15.0) * 100}%`;
+                if (this._mathCountdown <= 0) {
+                    this._submitMathAnswer(-1);
+                }
             }
         } else if (activeCombat) {
             this._pollFlightInput();
             this.combat.update(rawDt, timeSec, this.input, this.shipState, this.contrails);
-            this.engine.updateCamera(this.combat.player, dt, 'flight');
+            this.world.sampleFrame(this.combat.player.s, this._camFrame);
+            this.engine.updateSplineCamera(this.combat.player, this._camFrame, dt);
             this._updateHud();
         } else if (this.state === FSM.PAUSED) {
-            this.audio.updateTurbine(false, 0, false);
+            this.audio.updateTurbine(false, 0, false, 1.0);
         }
 
         this.engine.render(timeSec);
+
+        // Yield cleanly to browser UI/event loop if software GPU frame time exceeds 20ms
+        const renderElapsed = performance.now() - frameStart;
+        if (renderElapsed > 20) {
+            setTimeout(() => requestAnimationFrame((t) => this._loop(t)), 12);
+        } else {
+            requestAnimationFrame((t) => this._loop(t));
+        }
     }
 }
 

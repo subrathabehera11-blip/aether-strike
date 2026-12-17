@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>AETHER STRIKE — 3D Starfighter Arcade</title>
+    <title>AETHER STRIKE — 6th-Gen Stealth Jet Combat</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
     <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
@@ -26,7 +26,7 @@
                 <div class="brand-emblem">AS</div>
                 <div>
                     <h1 class="brand-title">AETHER STRIKE</h1>
-                    <p class="brand-sub">3D Starfighter Aerial Combat</p>
+                    <p class="brand-sub">6th-Gen Stealth Flight Combat &amp; Tactical Math</p>
                 </div>
             </div>
             <div class="menu-topbar-actions">
@@ -38,7 +38,16 @@
 
         <div class="menu-grid">
             <div class="panel menu-left-card">
-                <span class="menu-badge">SECTOR SQUADRON BRIEFING</span>
+                <span class="menu-badge">AIRSPACE MISSION BRIEFING</span>
+
+                <div class="menu-hero-jet">
+                    <img id="menuHeroJetImg" src="/static/assets/jets/jet_valkyrie.png" alt="Selected 6th-Gen Stealth Fighter" />
+                    <div class="menu-hero-caption">
+                        <strong id="menuHeroJetName">XF-29 VALKYRIE</strong>
+                        <span id="menuHeroJetRole" style="color:var(--cyan);">Multirole Stealth Interceptor</span>
+                    </div>
+                </div>
+
                 <div>
                     <label class="field-label" for="pilotNameInput">Pilot Callsign (2–18 chars)</label>
                     <input
@@ -52,18 +61,28 @@
                     <div id="pilotNameError" class="form-error"></div>
                 </div>
 
+                <div>
+                    <div class="field-label">Tactical Math Difficulty (NCERT Syllabus)</div>
+                    <div id="classSelector" class="class-grid">
+                        <button class="btn class-btn" data-class="5" type="button">Class 5</button>
+                        <button class="btn class-btn active" data-class="6" type="button">Class 6</button>
+                        <button class="btn class-btn" data-class="7" type="button">Class 7</button>
+                        <button class="btn class-btn" data-class="8" type="button">Class 8</button>
+                    </div>
+                </div>
+
                 <div class="menu-cta-stack">
                     <button class="btn" id="btnEnterHangar" type="button">3D Hangar</button>
                     <button class="btn btn-primary" id="btnQuickLaunch" type="button">Launch Flight</button>
                 </div>
 
                 <div class="controls-summary">
-                    <div><strong>WASD / ARROWS</strong> Pilot</div>
-                    <div><strong>SPACE / CLICK</strong> Fire</div>
-                    <div><strong>Q / E / 2×A/D</strong> Barrel Roll</div>
-                    <div><strong>F / R-CLICK</strong> Homing Missiles</div>
-                    <div><strong>SHIFT</strong> Afterburner Boost</div>
-                    <div><strong>C / ESC</strong> Camera / Pause</div>
+                    <div><strong>WASD / ARROWS</strong> Bank &amp; Climb</div>
+                    <div><strong>SPACE / CLICK</strong> Autocannons</div>
+                    <div><strong>Q / E / 2×A/D</strong> Roll + Flares</div>
+                    <div><strong>F / R-CLICK</strong> 4× Homing Missiles</div>
+                    <div><strong>SHIFT</strong> Mach Nitro Overdrive</div>
+                    <div><strong>1–4 / CLICK</strong> Math Override Gate</div>
                 </div>
             </div>
 
@@ -96,9 +115,9 @@
                                 <th>#</th>
                                 <th>Pilot</th>
                                 <th>Best Score</th>
+                                <th>Math</th>
                                 <th>Zone</th>
                                 <th>Bosses</th>
-                                <th>Combo</th>
                                 <th>Ship</th>
                                 <th class="org-col hidden">Action</th>
                             </tr>
@@ -111,18 +130,18 @@
             </aside>
         </div>
 
-        <footer style="display:flex;justify-content:space-between;align-items:center;font-size:0.75rem;color:var(--text-dim);">
-            <span>3 Continuous Zones · Multi-Phase Sky-Carrier Bosses · SQLite Live Sync</span>
+        <footer style="display:flex;justify-content:space-between;align-items:center;font-size:0.74rem;color:var(--text-dim);">
+            <span>Curved 3D Spline Canyon · Clustered Alpine Forests · Mach 1.0 Shock Cones · NCERT Math Gates</span>
             <span id="offlineQueueStatus" class="tabular"></span>
         </footer>
     </section>
 
-    <!-- 3D HANGAR SCREEN -->
+    <!-- 3D WET-DECK HANGAR SCREEN -->
     <section id="screenHangar" class="screen-overlay hidden">
         <header class="hangar-header">
             <button class="btn btn-sm" id="btnHangarBack" type="button">← Menu</button>
             <div style="text-align:center;">
-                <div style="font-size:0.72rem;letter-spacing:0.18em;color:var(--cyan);">FLIGHT DECK HANGAR</div>
+                <div style="font-size:0.72rem;letter-spacing:0.18em;color:var(--cyan);">WET-DECK CARRIER HANGAR</div>
                 <div id="hangarPilotBadge" style="font-weight:800;letter-spacing:0.1em;">PILOT</div>
             </div>
             <button class="btn btn-sm" id="btnHangarSettings" type="button">Settings</button>
@@ -130,9 +149,9 @@
 
         <div class="hangar-main">
             <div class="panel hangar-rail">
-                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">SELECT STARFIGHTER</div>
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">SELECT 6TH-GEN FIGHTER</div>
                 <div id="shipCardsList" style="display:flex;flex-direction:column;gap:8px;"></div>
-                <div id="shipDescText" style="font-size:0.76rem;color:var(--text-dim);line-height:1.4;"></div>
+                <div id="shipDescText" style="font-size:0.75rem;color:var(--text-dim);line-height:1.4;"></div>
                 <div style="display:flex;flex-direction:column;gap:6px;">
                     <div class="stat-row"><span>SPEED</span><div class="stat-track"><div id="statSpeed" class="stat-fill"></div></div><span id="statSpeedVal" class="tabular">0</span></div>
                     <div class="stat-row"><span>FIREPOWER</span><div class="stat-track"><div id="statFirepower" class="stat-fill"></div></div><span id="statFirepowerVal" class="tabular">0</span></div>
@@ -141,19 +160,19 @@
                 </div>
             </div>
 
-            <div class="hangar-drag-hint">Drag center view to inspect 3D starfighter</div>
+            <div class="hangar-drag-hint">Drag center view to inspect 6th-gen jet &amp; vectoring nozzles</div>
 
             <div class="panel hangar-rail">
-                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">METALLIC LIVERY</div>
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;">STEALTH LIVERY</div>
                 <div id="liverySwatches" class="swatch-grid"></div>
 
-                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;margin-top:6px;">THRUSTER PLASMA</div>
+                <div style="font-size:0.76rem;letter-spacing:0.14em;color:var(--cyan);font-weight:800;margin-top:6px;">AFTERBURNER PLASMA</div>
                 <div id="thrusterSwatches" class="swatch-grid"></div>
             </div>
         </div>
 
         <footer class="hangar-footer">
-            <span style="font-size:0.78rem;color:var(--text-dim);">All 3 ships feature real-time clearcoat reflections &amp; animated control flaps</span>
+            <span style="font-size:0.78rem;color:var(--text-dim);">PBR titanium hull seams, variable-geometry wings &amp; Mach shock diamonds</span>
             <button class="btn btn-primary" id="btnLaunchMission" type="button" style="padding:12px 28px;font-size:0.96rem;">Launch Mission ▶</button>
         </footer>
     </section>
@@ -161,8 +180,8 @@
     <!-- SHADER WARMUP OVERLAY -->
     <div id="warmupOverlay" class="screen-overlay hidden">
         <div class="panel warmup-box">
-            <div style="font-size:0.78rem;letter-spacing:0.18em;color:var(--cyan);font-weight:800;">SYSTEMS CALIBRATION</div>
-            <div style="font-size:1.15rem;font-weight:800;margin-top:6px;">Compiling Flight Shaders...</div>
+            <div style="font-size:0.78rem;letter-spacing:0.18em;color:var(--cyan);font-weight:800;">PRE-FLIGHT SYSTEMS CALIBRATION</div>
+            <div style="font-size:1.15rem;font-weight:800;margin-top:6px;">Compiling Airspace Shaders...</div>
             <div class="warmup-track"><div id="warmupFill" class="warmup-fill"></div></div>
         </div>
     </div>
@@ -173,18 +192,26 @@
         <div id="lockBrackets"></div>
     </div>
 
-    <!-- BORDERLESS FLIGHT HUD -->
+    <!-- BORDERLESS PRO FIGHTER HUD -->
     <div id="hudRoot" class="hidden">
+        <div id="pitchLadder" class="pitch-ladder">
+            <div class="pitch-bar top"></div>
+            <div class="pitch-bar center"></div>
+            <div class="pitch-bar bot"></div>
+        </div>
+
         <div id="hudTopLeft" class="hud-corner">
             <div id="hudScore" class="hud-score-val tabular">0</div>
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span id="hudCombo" class="hud-combo-pill tabular">×1.00</span>
+                <span id="hudMathStreak" class="hud-mini-badge gold tabular">Σ STREAK 0</span>
                 <span id="hudFps" class="hud-mini-badge tabular hidden">60 FPS</span>
             </div>
         </div>
 
         <div id="hudTopCenter" class="hud-corner">
-            <div id="hudZone" class="hud-zone-pill">ZONE 1 · CRIMSON CANYON · WAVE 1</div>
+            <div id="hudZone" class="hud-zone-pill">ZONE 1 · ALPINE CANYON · WAVE 1</div>
+            <div id="turnWarningPill" class="turn-warning-pill hidden">◄ BANK LEFT</div>
             <div id="bossWarningBanner" class="boss-warning-banner hidden">⚠ BOSS APPROACHING</div>
             <div id="bossHealthWrap" class="boss-bar-wrap hidden">
                 <div class="boss-bar-head">
@@ -207,8 +234,12 @@
             <div class="gauge-card">
                 <div class="gauge-head"><span>HULL INTEGRITY</span><span id="hudHullText" class="tabular">100%</span></div>
                 <div class="gauge-track"><div id="hudHullBar" class="gauge-fill-hull" style="width:100%;"></div></div>
-                <div class="gauge-head"><span>AFTERBURNER BOOST</span><span id="hudBoostText" class="tabular">100%</span></div>
+                <div class="gauge-head"><span>AFTERBURNER NITRO</span><span id="hudBoostText" class="tabular">100%</span></div>
                 <div class="gauge-track"><div id="hudBoostBar" class="gauge-fill-boost" style="width:100%;"></div></div>
+                <div class="hud-mach-row">
+                    <span style="font-size:0.66rem;color:var(--text-dim);">AIRSPEED</span>
+                    <span id="hudMach" class="tabular">MACH 1.15</span>
+                </div>
             </div>
             <div class="hud-badges-row">
                 <span id="hudShieldBadge" class="hud-mini-badge hidden">SHIELD ACTIVE</span>
@@ -217,11 +248,14 @@
         </div>
 
         <div id="hudBottomRight" class="hud-corner">
-            <div class="hud-readout-pill">
-                <div id="hudMach" class="hud-mach tabular">MACH 1.25</div>
-                <div id="hudMissiles" class="tabular" style="font-size:0.82rem;color:var(--gold);font-weight:700;">MISSILES 4 / 4</div>
+            <div class="hud-radar-wrap">
+                <canvas id="threatRadar" width="82" height="82"></canvas>
+                <div style="text-align:right;display:flex;flex-direction:column;gap:4px;">
+                    <div id="hudMissiles" class="tabular" style="font-size:0.84rem;color:var(--gold);font-weight:800;">MISSILES 4 / 4</div>
+                    <div id="hudFlareBadge" style="font-size:0.7rem;color:var(--emerald);font-weight:700;">FLARES READY [Q/E]</div>
+                </div>
             </div>
-            <div class="hud-hint-pill">WASD Move · SPACE Fire · Q/E Roll · F Missiles · SHIFT Boost · C Cam</div>
+            <div class="hud-hint-pill">WASD Move · SPACE Fire · Q/E Roll+Flares · F Missiles · SHIFT Nitro · C Cam</div>
         </div>
     </div>
 
@@ -232,9 +266,30 @@
         </div>
         <div class="touch-action-pad">
             <button id="touchBtnRoll" class="touch-btn" type="button">ROLL</button>
-            <button id="touchBtnBoost" class="touch-btn" type="button">BOOST</button>
+            <button id="touchBtnBoost" class="touch-btn" type="button">NITRO</button>
             <button id="touchBtnMissile" class="touch-btn" type="button">MISSILE</button>
             <button id="touchBtnFire" class="touch-btn fire" type="button">FIRE</button>
+        </div>
+    </div>
+
+    <!-- TACTICAL AIRSPACE MATH OVERRIDE GATE MODAL -->
+    <div id="mathGateModal" class="modal-backdrop hidden">
+        <div class="panel math-card">
+            <div class="modal-header">
+                <span id="mathClassBadge" class="menu-badge">TACTICAL OVERRIDE CODE — CLASS 6</span>
+                <span id="mathTopicBadge" class="hud-mini-badge gold">ALGEBRA</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.76rem;color:var(--text-dim);">
+                <span>SOLVE TO IGNITE SUPERSONIC MATH OVERDRIVE (+100% NITRO, +4 MISSILES, +20% HULL)</span>
+                <strong id="mathTimerText" class="tabular" style="color:var(--cyan);">15.0s</strong>
+            </div>
+            <div class="math-timer-track"><div id="mathTimerBar" class="math-timer-fill"></div></div>
+            <div id="mathPrompt" class="math-prompt-box"></div>
+            <div id="mathOptionsGrid" class="math-options-grid"></div>
+            <div id="mathFeedback" class="math-feedback-box hidden">
+                <strong id="mathFeedbackTitle"></strong>
+                <div id="mathExplanation" style="margin-top:4px;"></div>
+            </div>
         </div>
     </div>
 
@@ -250,24 +305,26 @@
         </div>
     </div>
 
-    <!-- GAME OVER MODAL -->
+    <!-- MISSION DEBRIEF (GAME OVER) MODAL -->
     <div id="screenGameOver" class="modal-backdrop hidden">
         <div class="panel modal-card">
             <div class="modal-header">
                 <h2>MISSION DEBRIEF</h2>
                 <span id="goRankBadge" class="menu-badge">RANK #--</span>
             </div>
-            <div id="goPilotName" style="font-weight:800;font-size:1.05rem;letter-spacing:0.1em;color:var(--cyan);"></div>
+            <div id="goPilotName" style="font-weight:800;font-size:1.02rem;letter-spacing:0.1em;color:var(--cyan);"></div>
             <div class="gameover-stats">
-                <div class="stat-tile"><div class="stat-tile-label">Final Score</div><div id="goScore" class="stat-tile-val tabular">0</div></div>
-                <div class="stat-tile"><div class="stat-tile-label">Zone Reached</div><div id="goZone" class="stat-tile-val tabular">Zone 1</div></div>
-                <div class="stat-tile"><div class="stat-tile-label">Bosses Defeated</div><div id="goBosses" class="stat-tile-val tabular">0</div></div>
-                <div class="stat-tile"><div class="stat-tile-label">Peak Combo / Acc</div><div id="goComboAcc" class="stat-tile-val tabular">×1.00 / 0%</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Total Score</div><div id="goScore" class="stat-tile-val tabular" style="color:var(--gold);">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Math Points</div><div id="goMathPts" class="stat-tile-val tabular" style="color:var(--cyan);">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Combat Points</div><div id="goCombatPts" class="stat-tile-val tabular">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Ring/Boss Bonus</div><div id="goBonusPts" class="stat-tile-val tabular">0</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Math Accuracy</div><div id="goMathAcc" class="stat-tile-val tabular">0%</div></div>
+                <div class="stat-tile"><div class="stat-tile-label">Zone / Bosses</div><div id="goZoneBoss" class="stat-tile-val tabular">Z1 / 0</div></div>
             </div>
             <div id="goSyncNote" style="font-size:0.78rem;color:var(--emerald);"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                 <button class="btn btn-primary" id="btnPlayAgain" type="button">Play Again</button>
-                <button class="btn" id="btnGoHangar" type="button">Change Ship</button>
+                <button class="btn" id="btnGoHangar" type="button">Change Jet</button>
                 <button class="btn" id="btnNextPlayer" type="button">Next Player</button>
                 <button class="btn btn-gold" id="btnGoLeaderboard" type="button">⛶ Leaderboard</button>
             </div>
